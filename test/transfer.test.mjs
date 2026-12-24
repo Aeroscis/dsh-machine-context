@@ -7,6 +7,7 @@ import test from 'node:test'
 import { loadAiConfig, saveAiConfig } from '../lib/ai.js'
 import { CustomFieldStore } from '../lib/custom-fields.js'
 import { loadPromptOverrides, savePromptOverride } from '../lib/prompts.js'
+import { loadInjectionSettings, saveInjectionSettings } from '../lib/settings.js'
 import { MachineContextStore, StoreError } from '../lib/store.js'
 import { applyImport, buildExport, previewImport } from '../lib/transfer.js'
 
@@ -37,6 +38,7 @@ function sampleExport() {
       customFields: [{ key: 'battery', label: '电池', collect: 'async function collect() { return "95%" }' }],
       promptOverrides: { zh: '# 自定义策略' },
       aiConfig: { provider: 'p', model: 'm' },
+      injection: { serviceLimit: 5 },
     },
   }
 }
@@ -48,6 +50,7 @@ test('export includes machines and plugin settings but only credential refs', ()
     fieldStore.write([{ key: 'battery', label: '电池', collect: 'async function collect() { return "1" }' }])
     savePromptOverride(dir, 'zh', '# 本地策略')
     saveAiConfig(dir, { provider: 'p', model: 'm' })
+    saveInjectionSettings(dir, { serviceLimit: 'all' })
     const exported = buildExport({ store, fieldStore, dataDir: dir, hostname: 'host-a' })
     assert.equal(exported.format, 'dsh-machine-context')
     assert.equal(exported.formatVersion, 1)
@@ -59,6 +62,7 @@ test('export includes machines and plugin settings but only credential refs', ()
     assert.equal(exported.settings.customFields[0].key, 'battery')
     assert.deepEqual(exported.settings.promptOverrides, { zh: '# 本地策略' })
     assert.deepEqual(exported.settings.aiConfig, { provider: 'p', model: 'm' })
+    assert.deepEqual(exported.settings.injection, { serviceLimit: 'all' })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -83,6 +87,7 @@ test('previewImport detects local match, credential refs, settings and merge can
     assert.deepEqual(preview.credentialRefs.map(item => [item.ref, item.configured]), [['SSH_Z', true], ['API_TOKEN', false]])
     assert.equal(preview.settings.customFieldCount, 1)
     assert.deepEqual(preview.settings.promptOverrideLocales, ['zh'])
+    assert.deepEqual(preview.settings.injection, { serviceLimit: 5 })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -123,6 +128,7 @@ test('overwrite import clears host-local credentials by default, preserves missi
     assert.equal(fieldStore.read()[0].key, 'battery')
     assert.deepEqual(loadPromptOverrides(dir), { zh: '# 自定义策略' })
     assert.deepEqual(loadAiConfig(dir), { provider: 'p', model: 'm' })
+    assert.deepEqual(loadInjectionSettings(dir), { serviceLimit: 5 })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

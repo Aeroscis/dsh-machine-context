@@ -140,7 +140,7 @@ test('tool definition exposes bounded actions and returns json text', async () =
   try {
     const tool = createMachineContextTool(deps)
     assert.equal(tool.name, 'machine_context')
-    assert.deepEqual(tool.parameters.properties.action.enum, ['list', 'services', 'keys', 'get', 'all_custom', 'detect', 'remote_facts', 'save', 'save_service', 'delete_service', 'save_remote_credential', 'discard_remote_credential'])
+    assert.deepEqual(tool.parameters.properties.action.enum, ['list', 'services', 'all_services', 'find_service', 'keys', 'get', 'all_custom', 'detect', 'remote_facts', 'save', 'save_service', 'delete_service', 'save_remote_credential', 'discard_remote_credential'])
     assert.deepEqual(tool.parameters.required, ['action'])
     assert.equal(tool.parameters.additionalProperties, false)
     const result = await tool.execute({ action: 'get', machine: 'A', key: 'purpose' })
@@ -160,6 +160,64 @@ test('detect action returns rigid local facts including custom script results', 
     assert.equal(result.facts.hostname, 'desk-win11')
     assert.equal(result.facts.storage[0].model, 'Example SSD')
     assert.equal(result.facts.custom[0].key, '电池')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('all_services lists services across machines and find_service locates the machine', async () => {
+  const { dir, store, deps } = setup()
+  try {
+    const machines = store.read().machines
+    const a = machines.find(machine => machine.name === 'A')
+    const b = machines.find(machine => machine.name === 'B')
+    store.upsertService(a.id, {
+      name: 'jellyfin',
+      kind: 'http',
+      protocol: 'http',
+      port: '8096',
+      endpoint: 'http://192.168.1.20:8096',
+      description: 'media server',
+      authMode: 'own',
+      authRef: 'JELLYFIN_TOKEN',
+    })
+    store.upsertService(a.id, { name: 'piscellum', kind: 'http', port: '25000', description: 'scheduler' })
+    store.upsertService(b.id, { name: 'piscellum', kind: 'http', port: '25000', description: 'scheduler' })
+
+    const all = await dispatchMachineContext({ action: 'all_services' }, deps)
+    assert.equal(all.ok, true)
+    assert.equal(all.services.length, 3)
+    const jellyfin = all.services.find(service => service.name === 'jellyfin')
+    assert.equal(jellyfin.machine, 'A')
+    assert.equal(jellyfin.port, '8096')
+    assert.equal(jellyfin.authRefConfigured, false)
+    assert.equal(all.services.filter(service => service.name === 'piscellum').length, 2)
+
+    const unique = await dispatchMachineContext({ action: 'find_service', service: 'jellyfin' }, deps)
+    assert.equal(unique.ok, true)
+    assert.equal(unique.matches.length, 1)
+    assert.equal(unique.matches[0].machine.name, 'A')
+    assert.equal(unique.matches[0].machine.hostname, 'desk-win11')
+    assert.equal(unique.matches[0].machine.isCurrent, true)
+    assert.equal(unique.matches[0].service.port, '8096')
+
+    const ambiguous = await dispatchMachineContext({ action: 'find_service', service: 'piscellum' }, deps)
+    assert.equal(ambiguous.ok, true)
+    assert.equal(ambiguous.matches.length, 2)
+    assert.deepEqual(ambiguous.matches.map(item => item.machine.name).sort(), ['A', 'B'])
+
+    const scoped = await dispatchMachineContext({ action: 'find_service', service: 'piscellum', machine: 'B' }, deps)
+    assert.equal(scoped.ok, true)
+    assert.equal(scoped.matches.length, 1)
+    assert.equal(scoped.matches[0].machine.name, 'B')
+
+    const partial = await dispatchMachineContext({ action: 'find_service', service: 'jell' }, deps)
+    assert.equal(partial.ok, true)
+    assert.equal(partial.matchedBy, 'partial')
+    assert.equal(partial.matches[0].service.name, 'jellyfin')
+
+    const missing = await dispatchMachineContext({ action: 'find_service', service: 'nope' }, deps)
+    assert.equal(missing.ok, false)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

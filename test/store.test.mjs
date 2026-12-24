@@ -141,17 +141,37 @@ test('normalizeMachine trims editable fields and keeps internal fields out', () 
   assert.equal(Array.isArray(machine.storage), true)
 })
 
-test('injection text is only a names index with current marker', () => {
+test('injection text is a names and services index with current marker', () => {
   const machines = [
     normalizeMachine(sampleMachine({ name: 'A', hostname: 'desk-win11' }), { now: '2026-01-01T00:00:00.000Z' }),
     normalizeMachine(sampleMachine({ name: 'B', hostname: 'server-01', notes: 'secret note', custom: [] }), { now: '2026-01-01T00:00:00.000Z' }),
   ]
   const text = renderInjection(machines, 'desk-win11')
-  assert.match(text, /A（本机）/u)
+  assert.match(text, /A（本机；share）/u)
   assert.match(text, /B/u)
   assert.equal(text.includes('secret note'), false)
   assert.equal(text.includes('192.168.1.20'), false)
   assert.equal(text.includes('machine_context'), true)
+})
+
+test('injection caps service names per machine and supports all or zero', () => {
+  const services = names => names.map(name => ({ name }))
+  const machines = [
+    normalizeMachine(sampleMachine({ name: 'A', hostname: 'desk-win11', services: services(['a', 'b', 'c']) }), { now: '2026-01-01T00:00:00.000Z' }),
+    normalizeMachine(sampleMachine({ name: 'B', hostname: 'server-01', services: services(['x', 'y']), custom: [] }), { now: '2026-01-01T00:00:00.000Z' }),
+    normalizeMachine(sampleMachine({ name: 'C', hostname: 'other-01', services: [], custom: [] }), { now: '2026-01-01T00:00:00.000Z' }),
+  ]
+  const defaultText = renderInjection(machines, 'desk-win11')
+  assert.match(defaultText, /A（本机；a、b 等 3 个服务）/u)
+  assert.match(defaultText, /B（x、y）/u)
+  assert.match(defaultText, /C/u)
+
+  const allText = renderInjection(machines, 'desk-win11', { serviceLimit: 'all' })
+  assert.match(allText, /A（本机；a、b、c）/u)
+
+  const zeroText = renderInjection(machines, 'desk-win11', { serviceLimit: 0 })
+  assert.match(zeroText, /A（本机；3 个服务）/u)
+  assert.match(zeroText, /B（2 个服务）/u)
 })
 
 test('injection warns when no machines are registered', () => {

@@ -25,6 +25,7 @@ import {
   renderStorageErrorWarning,
 } from './lib/inject.js'
 import { API_PREFIX, createRoutes } from './lib/routes.js'
+import { loadInjectionSettings } from './lib/settings.js'
 import { createPromptInstructionsMessage } from './lib/session-flow.js'
 import { MachineContextStore, StoreError } from './lib/store.js'
 import { createMachineContextTool } from './lib/tool.js'
@@ -159,7 +160,8 @@ export function apply(ctx) {
         if (!hasMachineContextMessage(session)) {
           let text
           try {
-            text = renderInjection(store.read().machines, getHostname())
+            const serviceLimit = loadInjectionSettings(dataDir).serviceLimit
+            text = renderInjection(store.read().machines, getHostname(), { serviceLimit })
           } catch (error) {
             log('warn', `读取机器上下文失败：${messageOf(error)}`)
             text = renderStorageErrorWarning(error)

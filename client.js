@@ -110,6 +110,7 @@ window.__ModuleLoader__.load({
       settingsTabAi: 'AI 模型',
       settingsTabPrompt: 'Prompt（查看与编辑）',
       settingsTabFields: '自定义字段与脚本',
+      settingsTabInjection: '上下文注入',
       promptTitle: '柔性 Prompt 拼装',
       promptHint: '固定流程由多段拼装而成，共用片段只保存一份；可编辑策略区追加在最后。下方只读展示当前模式的固定流程。',
       promptLoading: '正在加载 Prompt…',
@@ -151,6 +152,17 @@ window.__ModuleLoader__.load({
       settingsNoModels: '这个 provider 没有返回模型列表，可直接输入 model',
       settingsSave: '保存模型配置',
       settingsSaved: '模型配置已保存',
+      settingsInjectionTitle: '首步上下文注入',
+      settingsInjectionHint: '每个会话首步只注入机器名与每台机器前若干个服务名作为索引；完整服务列表与字段仍由 machine_context 工具按需查询（all_services / find_service / services / get）。',
+      settingsInjectionExample: '例：设为 2 时，有 5 个服务的机器显示为「A（a、b 等 5 个服务）」；设为 0 只显示服务数量；选「全部显示」则列出所有服务名。',
+      settingsInjectionModeLabel: '每台机器的服务显示方式',
+      settingsInjectionModeLimit: '限制个数',
+      settingsInjectionModeAll: '全部显示',
+      settingsInjectionLimitLabel: '最多显示的服务数',
+      settingsInjectionLimitPlaceholder: '默认 2',
+      settingsInjectionInvalid: '服务数必须是大于等于 0 的整数',
+      settingsInjectionSave: '保存注入设置',
+      settingsInjectionSaved: '注入设置已保存',
       policyTitle: '柔性策略区（可编辑）',
       policyHint: '固定流程由插件内置且不可编辑；这里只编辑策略与补充说明。非中文界面会按需由 AI 翻译基础版，保存后作为当前语言的用户覆盖版。',
       policyLoading: '正在加载策略区…',
@@ -424,6 +436,7 @@ window.__ModuleLoader__.load({
       settingsTabAi: 'AI model',
       settingsTabPrompt: 'Prompt (view & edit)',
       settingsTabFields: 'Custom fields & scripts',
+      settingsTabInjection: 'Context injection',
       promptTitle: 'Flexible prompt composition',
       promptHint: 'The fixed flow is assembled from reusable segments, each stored once; the editable policy is appended at the end. The current mode is shown read-only below.',
       promptLoading: 'Loading prompt…',
@@ -465,6 +478,17 @@ window.__ModuleLoader__.load({
       settingsNoModels: 'This provider returned no model list; type the model id directly',
       settingsSave: 'Save model settings',
       settingsSaved: 'Model settings saved',
+      settingsInjectionTitle: 'First-step context injection',
+      settingsInjectionHint: 'Each session starts with only an index: machine names plus up to a limited number of service names per machine. Full service lists and fields are still fetched on demand via the machine_context tool (all_services / find_service / services / get).',
+      settingsInjectionExample: 'Example: with 2, a machine with 5 services renders as “A (a, b, ... 5 services total)”; with 0 only the count is shown; “Show all” lists every service name.',
+      settingsInjectionModeLabel: 'Service display per machine',
+      settingsInjectionModeLimit: 'Limit count',
+      settingsInjectionModeAll: 'Show all',
+      settingsInjectionLimitLabel: 'Max services shown',
+      settingsInjectionLimitPlaceholder: 'Default 2',
+      settingsInjectionInvalid: 'Service count must be an integer >= 0',
+      settingsInjectionSave: 'Save injection settings',
+      settingsInjectionSaved: 'Injection settings saved',
       policyTitle: 'Editable policy section',
       policyHint: 'The fixed flow is built into the plugin and cannot be edited; only policies and extra guidance live here. Non-Chinese locales translate the base on demand and save edits as a user override for that language.',
       policyLoading: 'Loading policy…',
@@ -2306,6 +2330,11 @@ window.__ModuleLoader__.load({
       const [settingsBusy, setSettingsBusy] = React.useState(false)
       const [settingsMessage, setSettingsMessage] = React.useState(null)
       const [settingsError, setSettingsError] = React.useState(null)
+      const [injectionAll, setInjectionAll] = React.useState(false)
+      const [injectionLimit, setInjectionLimit] = React.useState('2')
+      const [injectionBusy, setInjectionBusy] = React.useState(false)
+      const [injectionMessage, setInjectionMessage] = React.useState(null)
+      const [injectionError, setInjectionError] = React.useState(null)
       const [fields, setFields] = React.useState([])
       const [fieldsLoading, setFieldsLoading] = React.useState(true)
       const [fieldsLoaded, setFieldsLoaded] = React.useState(false)
@@ -2350,6 +2379,21 @@ window.__ModuleLoader__.load({
           setSettingsError(explainError(cause))
         } finally {
           setSettingsLoading(false)
+        }
+      }
+
+      const loadInjectionSettings = async () => {
+        try {
+          const payload = await apiGet('/injection-settings')
+          if (payload.serviceLimit === 'all') {
+            setInjectionAll(true)
+            setInjectionLimit('2')
+          } else {
+            setInjectionAll(false)
+            setInjectionLimit(String(typeof payload.serviceLimit === 'number' ? payload.serviceLimit : 2))
+          }
+        } catch (cause) {
+          setInjectionError(explainError(cause))
         }
       }
 
@@ -2415,6 +2459,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         loadSettings()
         loadFields()
+        loadInjectionSettings()
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [])
 
@@ -2569,6 +2614,38 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const onSaveInjection = async () => {
+        let serviceLimit
+        if (injectionAll) {
+          serviceLimit = 'all'
+        } else {
+          const raw = injectionLimit.trim()
+          if (!/^\d+$/u.test(raw)) {
+            setInjectionError(t('settingsInjectionInvalid'))
+            setInjectionMessage(null)
+            return
+          }
+          serviceLimit = Number(raw)
+        }
+        setInjectionBusy(true)
+        setInjectionError(null)
+        setInjectionMessage(null)
+        try {
+          const payload = await apiPost('/injection-settings', { serviceLimit })
+          if (payload.serviceLimit === 'all') {
+            setInjectionAll(true)
+          } else {
+            setInjectionAll(false)
+            setInjectionLimit(String(typeof payload.serviceLimit === 'number' ? payload.serviceLimit : 2))
+          }
+          setInjectionMessage(t('settingsInjectionSaved'))
+        } catch (cause) {
+          setInjectionError(explainError(cause))
+        } finally {
+          setInjectionBusy(false)
+        }
+      }
+
       const providerOptions = [
         { value: '', label: t('settingsFollowDefault') },
         ...providers.map(item => ({ value: item.id, label: item.name && item.name !== item.id ? `${item.name} (${item.id})` : item.id })),
@@ -2637,6 +2714,57 @@ window.__ModuleLoader__.load({
                     settingsError === null ? null : h('span', { key: 'err', className: 'mc-settings-status error', role: 'alert', children: settingsError }),
                   ]),
                 ],
+        ])
+
+      const injectionBlock = h('div', { key: 'injection', className: 'mc-settings-section' }, [
+          h('h3', { key: 'title', children: t('settingsInjectionTitle') }),
+          h('div', { key: 'hint', className: 'mc-hint', children: t('settingsInjectionHint') }),
+          h('div', { key: 'example', className: 'mc-hint', children: t('settingsInjectionExample') }),
+          h('div', { key: 'row', className: 'mc-settings-row' }, [
+            h(Field, { key: 'mode', label: t('settingsInjectionModeLabel') },
+              h(SelectInput, {
+                value: injectionAll ? 'all' : 'limit',
+                ariaLabel: t('settingsInjectionModeLabel'),
+                disabled: injectionBusy === true,
+                options: [
+                  { value: 'limit', label: t('settingsInjectionModeLimit') },
+                  { value: 'all', label: t('settingsInjectionModeAll') },
+                ],
+                onChange: value => {
+                  setInjectionAll(value === 'all')
+                  setInjectionMessage(null)
+                  if (injectionError !== null) setInjectionError(null)
+                },
+              })),
+            injectionAll === true
+              ? null
+              : h(Field, { key: 'limit', label: t('settingsInjectionLimitLabel') },
+                  h(TextInput, {
+                    type: 'number',
+                    value: injectionLimit,
+                    placeholder: t('settingsInjectionLimitPlaceholder'),
+                    ariaLabel: t('settingsInjectionLimitLabel'),
+                    disabled: injectionBusy === true,
+                    onChange: value => {
+                      setInjectionLimit(value)
+                      setInjectionMessage(null)
+                      if (injectionError !== null) setInjectionError(null)
+                    },
+                  })),
+          ]),
+          h('div', { key: 'actions', className: 'mc-settings-actions' }, [
+            h('button', {
+              key: 'save',
+              type: 'button',
+              className: 'mc-btn primary',
+              disabled: injectionBusy === true,
+              onClick: onSaveInjection,
+              children: t('settingsInjectionSave'),
+            }),
+            h('button', { key: 'back', type: 'button', className: 'mc-btn', onClick: onBack, children: t('settingsBack') }),
+            injectionMessage === null ? null : h('span', { key: 'msg', className: 'mc-settings-status ok', children: injectionMessage }),
+            injectionError === null ? null : h('span', { key: 'err', className: 'mc-settings-status error', role: 'alert', children: injectionError }),
+          ]),
         ])
 
       const policyBlock = h('div', { key: 'policy', className: 'mc-settings-section' }, [
@@ -2787,6 +2915,7 @@ window.__ModuleLoader__.load({
           ['ai', 'settingsTabAi'],
           ['prompt', 'settingsTabPrompt'],
           ['fields', 'settingsTabFields'],
+          ['injection', 'settingsTabInjection'],
         ].map(([id, labelKey]) => h('button', {
           key: id,
           type: 'button',
@@ -2799,6 +2928,10 @@ window.__ModuleLoader__.load({
 
         tab === 'ai'
           ? h('div', { key: 'ai-wrap', className: 'mc-settings-page' }, [aiBlock])
+          : null,
+
+        tab === 'injection'
+          ? h('div', { key: 'injection-wrap', className: 'mc-settings-page' }, [injectionBlock])
           : null,
 
         tab === 'prompt'
