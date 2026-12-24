@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Machine context",
+    "description": "Keeps a per-machine context directory for the whole environment. In the “Machine context” global sidebar panel you can add or edit machines and their services, or use initialize/update flows (locally, or remotely over SSH) to let the current model collect facts and write back in a new session in the default workspace. You can export and import the full machine context, edit the policy section and custom-field collector scripts in settings, and manage credential references in the DSH credential service (reference names only, never secrets). Each session starts with only a compact index of machine names injected; the model fetches individual fields on demand through the machine_context tool."
+  }
+}

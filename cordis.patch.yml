@@ -1,0 +1,6 @@
+# dsh-machine-context — bundle patch：插入本插件的 host 插件行。
+#
+# 行内 `name` 是包名（加载器按它 import）；`id` 是稳定的行标识。
+- insert:
+    - id: dsh-machine-context
+      name: 'dsh-machine-context'

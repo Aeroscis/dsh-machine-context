@@ -1,0 +1,23 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 这个插件没有依赖，不需要安装依赖，也不访问 registry。
+      - name: 语法检查与测试
+        run: npm run check
+
+      - name: 发布形态自检与打包
+        run: npm pack --dry-run

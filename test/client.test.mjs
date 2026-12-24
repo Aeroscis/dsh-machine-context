@@ -1,0 +1,215 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import vm from 'node:vm'
+
+const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+
+test('client module loads and registers sidebar panel + main panel', () => {
+  let loaded
+  const sandbox = {
+    window: {
+      __ModuleLoader__: {
+        load(definition) {
+          loaded = definition
+        },
+      },
+    },
+    fetch: async () => { throw new Error('not used in this test') },
+  }
+  vm.runInNewContext(source, sandbox, { filename: 'client.js' })
+  assert.equal(loaded?.id, 'dsh-machine-context')
+  const factory = loaded.factory
+  const moduleExports = factory((name) => {
+    if (name === 'react') {
+      return { createElement: () => null, useState: () => [null, () => {}], useEffect: () => {}, useCallback: fn => fn }
+    }
+    throw new Error(`unexpected require ${name}`)
+  })
+  assert.deepEqual(Array.from(moduleExports.inject), ['slots', 'locale'])
+  const entries = []
+  const effects = []
+  const ctx = {
+    effect(callback, label) {
+      effects.push(label)
+      return callback()
+    },
+    locale: {
+      register(namespace, dictionaries) {
+        assert.equal(namespace, 'machineContext')
+        assert.ok(dictionaries.zh && dictionaries.en)
+        return () => {}
+      },
+      bind() {
+        return key => key
+      },
+    },
+    slots: {
+      inject(owner, fn) {
+        assert.ok(owner === 'sidebar.panellist' || owner === 'main')
+        return fn()
+      },
+      register(options, component) {
+        entries.push({ options, component })
+        return () => {}
+      },
+    },
+  }
+  moduleExports.apply(ctx)
+  const sidebar = entries.find(entry => entry.options.name === 'sidebar.panellist')
+  assert.ok(sidebar)
+  assert.equal(sidebar.options.id, 'machine-context')
+  assert.equal(sidebar.options.label(), 'panel')
+  const main = entries.find(entry => entry.options.name === 'main')
+  assert.ok(main)
+  assert.equal(main.options.key, 'machine-context')
+  assert.equal(typeof main.component, 'function')
+  assert.ok(effects.includes('machine-context: dictionaries'))
+})
+
+test('client dictionaries cover both languages with the same keys', () => {
+  let loaded
+  vm.runInNewContext(source, {
+    window: { __ModuleLoader__: { load(definition) { loaded = definition } } },
+    fetch: async () => {},
+  })
+  const moduleExports = loaded.factory((name) => {
+    if (name === 'react') return { createElement: () => null }
+    throw new Error(`unexpected require ${name}`)
+  })
+  const { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts } = moduleExports.__test
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort())
+  const empty = emptyMachine()
+  assert.equal(empty.hostname, '')
+  assert.equal(normalizeDraft({ name: 'A' }).name, 'A')
+  assert.ok(Array.isArray(normalizeDraft({ name: 'A' }).custom))
+  assert.ok(Array.isArray(normalizeDraft({ name: 'A' }).services))
+  assert.equal(emptyService().authMode, '')
+  assert.ok(Array.isArray(emptyService().custom))
+  assert.equal(normalizeServiceDraft({ name: 'jellyfin' }).name, 'jellyfin')
+  assert.ok(Array.isArray(normalizeServiceDraft({ name: 'jellyfin' }).custom))
+  const snapshot = { machines: [{ id: '1' }], currentMachineId: null }
+  assert.equal(chooseMachine(snapshot).id, '1')
+  assert.equal(chooseMachine({ machines: [], currentMachineId: null }), null)
+  const merged = mergeDetectedFacts(emptyMachine(), {
+    hostname: 'box',
+    role: 'laptop',
+    os: 'Linux',
+    cpu: 'CPU',
+    addresses: [{ type: 'lan', value: '10.0.0.2' }],
+    storage: [{ mount: '/', capacity: '100 GB', media: 'ssd', usage: '' }],
+  })
+  assert.equal(merged.hostname, 'box')
+  assert.equal(merged.role, 'laptop')
+  assert.equal(merged.os, 'Linux')
+  assert.equal(merged.addresses.length, 1)
+  assert.equal(merged.storage[0].mount, '/')
+})
+
+
+test('settings view, machine panel and remote modal render without throwing in smoke mode', () => {
+  let loaded
+  vm.runInNewContext(source, {
+    window: { __ModuleLoader__: { load(definition) { loaded = definition } } },
+    fetch: async () => { throw new Error('not used') },
+    document: { visibilityState: 'visible' },
+  })
+  const reactMock = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useState: initial => [initial, () => {}],
+    useEffect: () => {},
+    useCallback: fn => fn,
+    useRef: initial => ({ current: initial }),
+  }
+  const moduleExports = loaded.factory((name) => {
+    if (name === 'react') return reactMock
+    throw new Error(`unexpected require ${name}`)
+  })
+  const { SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, zh } = moduleExports.__test
+  const t = key => zh[key] ?? key
+  const settingsTree = SettingsView({ t, localeCode: 'zh', onBack: () => {} })
+  assert.equal(settingsTree.props.className, 'mc-settings')
+  const panelTree = MachineContextPanel({ t, localeCode: 'zh', openSession: () => {} })
+  assert.equal(panelTree.props.className, 'mc-panel')
+  const modalTree = RemoteConnectionModal({
+    form: {
+      mode: 'init',
+      method: 'ssh',
+      host: '10.0.0.2',
+      port: '22',
+      user: 'dev',
+      authType: 'keyFile',
+      keyName: 'id_ed25519',
+      keys: [{ name: 'id_ed25519', path: '~/.ssh/id_ed25519', encrypted: false }],
+      secret: '',
+      privateKey: '',
+      alias: '',
+      error: null,
+    },
+    t,
+    busy: false,
+    onChange: () => {},
+    onSubmit: () => {},
+    onCancel: () => {},
+  })
+  assert.ok(modalTree)
+  assert.deepEqual(
+    Array.from(collectMissingCredentialRefs({ access: [{ authRef: 'A' }, { authRef: '' }], services: [{ authRef: 'B' }] }, { authStatus: { A: { configured: false }, B: { configured: true } } })),
+    ['A'],
+  )
+  const missingTree = MissingCredentialsDialog({
+    dialog: { machineName: 'box', refs: ['SSH_Z'] },
+    t,
+    credentialsAvailable: true,
+    onSave: async () => null,
+    onClose: () => {},
+  })
+  assert.ok(missingTree)
+  const importTree = ImportPreviewModal({
+    doc: {
+      preview: {
+        exportedFrom: { hostname: 'a', machineName: 'A' },
+        exportedAt: '2026-12-24T00:00:00.000Z',
+        machineCount: 2,
+        machines: [{ name: 'A', hostname: 'a' }, { name: 'B', hostname: 'b' }],
+        localMatch: { found: true, name: 'B', hostname: 'b' },
+        existingLocal: { name: 'B', hostname: 'b' },
+        existingCount: 1,
+        mergeMatches: [{ imported: 'B', existing: 'B', hostname: 'b' }],
+        nameConflicts: [],
+        credentialRefs: [{ ref: 'SSH_Z', configured: false, sources: ['登录凭据 · A'] }],
+        settings: { customFieldCount: 1, promptOverrideLocales: ['zh'], aiConfig: { provider: 'p', model: 'm' } },
+      },
+    },
+    t,
+    mode: 'merge',
+    onModeChange: () => {},
+    keepCredentialRefs: false,
+    onKeepChange: () => {},
+    busy: false,
+    error: null,
+    onConfirm: () => {},
+    onCancel: () => {},
+  })
+  assert.ok(importTree)
+  assert.ok(MissingCredentialsDialog)
+  const credTree = CredentialEditModal({
+    ref: 'SSH_Z',
+    t,
+    configured: false,
+    info: undefined,
+    credentialsAvailable: true,
+    secret: '',
+    busy: false,
+    confirmClear: false,
+    error: null,
+    onChangeSecret: () => {},
+    onSave: () => {},
+    onCancel: () => {},
+    onRequestClear: () => {},
+    onConfirmClear: () => {},
+    onCancelClear: () => {},
+  })
+  assert.ok(credTree)
+  assert.ok(CredentialRefInput({ value: 'SSH_Z', onChange: () => {}, actionLabel: '设置', onAction: () => {} }))
+})

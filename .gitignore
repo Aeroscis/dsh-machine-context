@@ -1,0 +1,13 @@
+node_modules/
+build/
+*.tsbuildinfo
+.DS_Store
+*.tgz
+
+# 本机工具留下的杂物
+debug.log
+
+# local scratch directories
+_*/
+
+.dsh/

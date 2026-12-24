@@ -1,0 +1,77 @@
+{
+  "name": "dsh-machine-context",
+  "version": "0.1.0",
+  "description": "Machine context for DeepSeek Harness: per-machine hardware, storage, login credentials, usage rules and services, editable in the sidebar panel and available to the model on demand via the machine_context tool. Supports local/remote (SSH) initialize and update flows, full export/import, and stores only credential reference names, never secrets. 机器上下文：按机器登记硬件、存储、登录凭据、使用规则与服务，会话首步只注入机器名索引、按需查询字段；支持本机/远程 SSH 初始化与更新、全量导出/导入，只保存凭据引用名不保存明文秘密。",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib/*.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "machine-context",
+    "machines",
+    "sidebar"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "author": "Aeroscis",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aeroscis/dsh-machine-context.git"
+  },
+  "homepage": "https://github.com/Aeroscis/dsh-machine-context#readme",
+  "bugs": {
+    "url": "https://github.com/Aeroscis/dsh-machine-context/issues"
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": "^0.2.1-0 || ^0.2.2-0 || ^0.3.0-0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh": "^0.2.1-0 || ^0.2.2-0 || ^0.3.0-0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh": {
+      "optional": true
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check index.js && node --check client.js && node --check lib/*.js && npm test",
+    "pack:check": "npm pack --dry-run --cache ./.npm-cache"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  }
+}
