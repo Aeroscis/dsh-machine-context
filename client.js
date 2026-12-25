@@ -986,6 +986,18 @@ window.__ModuleLoader__.load({
           h('path', { key: 'tray', d: 'M4 13.5V16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2.5' }),
         ])
       }
+      if (name === 'add') {
+        return h('svg', common, [
+          h('path', { key: 'h', d: 'M4.5 10h11' }),
+          h('path', { key: 'v', d: 'M10 4.5v11' }),
+        ])
+      }
+      if (name === 'cancel') {
+        return h('svg', common, [
+          h('path', { key: 'l1', d: 'M5.5 5.5l9 9' }),
+          h('path', { key: 'l2', d: 'M14.5 5.5l-9 9' }),
+        ])
+      }
       return null
     }
 
@@ -1167,14 +1179,14 @@ window.__ModuleLoader__.load({
               : null,
           ]),
           h('div', { key: 'foot', className: 'mc-modal-foot' }, [
-            h('button', { key: 'cancel', type: 'button', className: 'mc-btn', disabled: busy === true, onClick: onCancel, children: t('cancel') }),
+            h('button', { key: 'cancel', type: 'button', className: 'mc-btn', disabled: busy === true, onClick: onCancel, children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('cancel') })] }),
             h('button', {
               key: 'save',
               type: 'button',
               className: 'mc-btn primary',
               disabled: busy === true || unavailable || secret.trim().length === 0,
               onClick: onSave,
-              children: t('save'),
+              children: [h(ActionIcon, { key: 'icon', name: 'save' }), h('span', { key: 'label', children: t('save') })],
             }),
           ]),
         ]),
@@ -1264,7 +1276,7 @@ window.__ModuleLoader__.load({
           className: 'mc-btn',
           disabled: uiBusy,
           onClick: onCancelNew,
-          children: t('cancel'),
+          children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('cancel') })],
         }))
       } else if (confirmDelete === true) {
         headerActions.push(h('button', {
@@ -1281,7 +1293,7 @@ window.__ModuleLoader__.load({
           className: 'mc-btn',
           disabled: uiBusy,
           onClick: onCancelDelete,
-          children: t('cancel'),
+          children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('cancel') })],
         }))
       } else {
         headerActions.push(h('button', {
@@ -1603,7 +1615,7 @@ window.__ModuleLoader__.load({
             className: 'mc-btn',
             disabled: uiBusy,
             onClick: onCancelDelete,
-            children: t('cancel'),
+            children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('cancel') })],
           }))
         } else {
           headerActions.push(h('button', {
@@ -1907,7 +1919,7 @@ window.__ModuleLoader__.load({
               : null,
           ]),
           h('div', { key: 'foot', className: 'mc-modal-foot' }, [
-            h('button', { key: 'cancel', type: 'button', className: 'mc-btn', disabled: busy, onClick: onCancel, children: t('cancel') }),
+            h('button', { key: 'cancel', type: 'button', className: 'mc-btn', disabled: busy, onClick: onCancel, children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('cancel') })] }),
             h('button', {
               key: 'confirm',
               type: 'button',
@@ -2041,7 +2053,7 @@ window.__ModuleLoader__.load({
               className: 'mc-btn',
               disabled: busy,
               onClick: onCancel,
-              children: t('cancel'),
+              children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('cancel') })],
             }),
             h('button', {
               key: 'start',
@@ -3947,7 +3959,7 @@ window.__ModuleLoader__.load({
                       className: 'mc-btn',
                       disabled: busy === true || detecting === true || starting !== null || loadFailed === true,
                       onClick: onAdd,
-                      children: t('add'),
+                      children: [h(ActionIcon, { key: 'icon', name: 'add' }), h('span', { key: 'label', children: t('add') })],
                     }),
                   ]),
                 ]),
@@ -4219,7 +4231,7 @@ window.__ModuleLoader__.load({
       name: 'machine-context-client',
       inject: ['slots', 'locale'],
       apply,
-      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput },
+      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput },
     }
     return module
   },

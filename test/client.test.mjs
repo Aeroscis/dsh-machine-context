@@ -125,7 +125,7 @@ test('settings view, machine panel and remote modal render without throwing in s
     if (name === 'react') return reactMock
     throw new Error(`unexpected require ${name}`)
   })
-  const { SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, zh } = moduleExports.__test
+  const { ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, zh } = moduleExports.__test
   const t = key => zh[key] ?? key
   const settingsTree = SettingsView({ t, localeCode: 'zh', onBack: () => {} })
   assert.equal(settingsTree.props.className, 'mc-settings')
@@ -212,4 +212,53 @@ test('settings view, machine panel and remote modal render without throwing in s
   })
   assert.ok(credTree)
   assert.ok(CredentialRefInput({ value: 'SSH_Z', onChange: () => {}, actionLabel: '设置', onAction: () => {} }))
+
+  const flattenNodes = value => {
+    if (value === null || typeof value !== 'object') return []
+    if (Array.isArray(value)) return value.flatMap(flattenNodes)
+    return [value]
+  }
+  const kidsOf = node => [
+    ...flattenNodes(node?.props?.children),
+    ...flattenNodes(node?.children),
+  ]
+  const hasIconNamed = (node, name) => {
+    if (node === null || typeof node !== 'object') return false
+    if (node.type === ActionIcon && node.props?.name === name) return true
+    return kidsOf(node).some(child => hasIconNamed(child, name))
+  }
+  const findButton = (node, key) => {
+    if (node === null || typeof node !== 'object') return null
+    if (node.type === 'button' && node.props?.key === key) return node
+    for (const child of kidsOf(node)) {
+      const found = findButton(child, key)
+      if (found !== null) return found
+    }
+    return null
+  }
+  assert.ok(ActionIcon({ name: 'add' })?.type === 'svg')
+  assert.ok(ActionIcon({ name: 'cancel' })?.type === 'svg')
+  const listAddButton = (function walk(node) {
+    if (node === null || typeof node !== 'object') return null
+    if (node.type === 'button' && node.props?.key === 'add' && node.props?.className === 'mc-btn') return node
+    for (const child of kidsOf(node)) {
+      const found = walk(child)
+      if (found !== null) return found
+    }
+    return null
+  })(panelTree)
+  assert.ok(hasIconNamed(listAddButton, 'add'))
+  assert.ok(hasIconNamed(findButton(credTree, 'cancel'), 'cancel'))
+  assert.ok(hasIconNamed(findButton(credTree, 'save'), 'save'))
+  const newMachineTree = MachineEditor({
+    draft: moduleExports.__test.emptyMachine(),
+    tagsText: '',
+    t,
+    state: { authStatus: {}, currentHostname: 'box' },
+    busy: false,
+    isNew: true,
+    confirmDelete: false,
+  })
+  assert.ok(hasIconNamed(findButton(newMachineTree, 'save'), 'save'))
+  assert.ok(hasIconNamed(findButton(newMachineTree, 'cancel'), 'cancel'))
 })
