@@ -383,9 +383,11 @@ window.__ModuleLoader__.load({
       landropReceiveTitle: '本机接收',
       landropReceiveButton: '本机接收',
       landropReceiveToggle: '允许局域网设备发现并投送',
-      landropReceiveHint: '默认关闭；开启后保持可被发现。陌生设备投送会弹窗确认，已信任设备自动接收并按主机名合并到本机（自动备份，不含任何密码/私钥值）。',
+      landropReceiveHint: '默认关闭；开启后 5 分钟内可被发现并接收，到时间自动关闭，中途可随时关闭。陌生设备投送会弹窗确认，已信任设备自动接收并按主机名合并到本机（自动备份，不含任何密码/私钥值）。',
       landropFingerprint: '本机设备指纹：{fp}',
       landropListeningOk: '接收服务运行中',
+      landropListeningOkWithTime: '接收服务运行中 · {time} 后自动关闭',
+      landropStarting: '正在开启接收服务…',
       landropListeningOff: '接收已关闭（仍可主动发送）',
       landropListeningError: '接收服务启动失败：{msg}',
       landropTrustedTitle: '已信任设备',
@@ -810,9 +812,11 @@ window.__ModuleLoader__.load({
       landropReceiveTitle: 'Receive on this machine',
       landropReceiveButton: 'Receiving',
       landropReceiveToggle: 'Allow LAN devices to discover and send to this machine',
-      landropReceiveHint: 'Off by default; once enabled it stays discoverable. Drops from unknown devices ask for confirmation; trusted devices are accepted automatically and merged by hostname (with backup; no passwords or private keys).',
+      landropReceiveHint: 'Off by default; once enabled it stays discoverable and receives for 5 minutes, then turns off automatically (you can turn it off earlier). Drops from unknown devices ask for confirmation; trusted devices are accepted automatically and merged by hostname (with backup; no passwords or private keys).',
       landropFingerprint: 'Device fingerprint: {fp}',
       landropListeningOk: 'Receiver is listening',
+      landropListeningOkWithTime: 'Receiver is listening · auto-closes in {time}',
+      landropStarting: 'Starting receiver…',
       landropListeningOff: 'Receiving is off (sending still works)',
       landropListeningError: 'Receiver failed to start: {msg}',
       landropTrustedTitle: 'Trusted devices',
@@ -1256,6 +1260,26 @@ window.__ModuleLoader__.load({
         ])
       }
       return null
+    }
+
+    function ToggleSwitch({ checked, disabled, onChange, label, ariaLabel }) {
+      return h('button', {
+        type: 'button',
+        role: 'switch',
+        'aria-checked': checked === true ? 'true' : 'false',
+        'aria-label': ariaLabel ?? label ?? '',
+        className: `mc-switch${checked === true ? ' on' : ''}`,
+        disabled: disabled === true,
+        onClick: () => {
+          if (disabled === true) return
+          if (typeof onChange === 'function') onChange(checked !== true)
+        },
+      }, [
+        h('span', { key: 'track', className: 'mc-switch-track', 'aria-hidden': true }, [
+          h('span', { key: 'thumb', className: 'mc-switch-thumb' }),
+        ]),
+        label === undefined || label === null || label === '' ? null : h('span', { key: 'label', className: 'mc-switch-label', children: label }),
+      ])
     }
 
     function Field({ label, hint, wide, children, right }) {
@@ -2411,10 +2435,16 @@ window.__ModuleLoader__.load({
       const [state, setState] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
       const [error, setError] = React.useState('')
+      const [clock, setClock] = React.useState(() => Date.now())
       const mountedRef = React.useRef(true)
       const syncSummary = next => {
         if (typeof onSummaryChange === 'function' && next !== null && typeof next === 'object') onSummaryChange(next)
       }
+
+      React.useEffect(() => {
+        const timer = setInterval(() => setClock(Date.now()), 1000)
+        return () => clearInterval(timer)
+      }, [])
 
       React.useEffect(() => {
         mountedRef.current = true
@@ -2478,6 +2508,10 @@ window.__ModuleLoader__.load({
       const trusted = Array.isArray(state?.trusted) ? state.trusted : []
       const blocked = Array.isArray(state?.blocked) ? state.blocked : []
       const recent = Array.isArray(state?.recent) ? state.recent : []
+      const enabledUntil = typeof state?.enabledUntil === 'number' ? state.enabledUntil : 0
+      const remainingMs = enabled && enabledUntil > 0 ? Math.max(0, enabledUntil - clock) : 0
+      const totalSeconds = Math.ceil(remainingMs / 1000)
+      const remainingText = `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`
 
       return h('div', { className: 'mc-modal-overlay' }, [
         h('div', { key: 'dialog', className: 'mc-modal mc-landrop-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('landropReceiveTitle') }, [
@@ -2486,22 +2520,20 @@ window.__ModuleLoader__.load({
           ]),
           h('div', { key: 'body', className: 'mc-modal-body' }, [
             h('div', { key: 'receive', className: 'mc-landrop-section' }, [
-              h('label', { key: 'toggle', className: 'mc-import-check' }, [
-                h('input', {
-                  key: 'box',
-                  type: 'checkbox',
-                  checked: enabled,
-                  disabled: busy === true || state === null,
-                  onChange: toggleEnabled,
-                }),
-                h('span', { key: 'text', children: t('landropReceiveToggle') }),
-              ]),
+              h(ToggleSwitch, {
+                key: 'toggle',
+                checked: enabled,
+                disabled: busy === true || state === null,
+                onChange: () => { toggleEnabled().catch(() => {}) },
+                label: t('landropReceiveToggle'),
+                ariaLabel: t('landropReceiveToggle'),
+              }),
               h('div', { key: 'hint', className: 'mc-hint', children: t('landropReceiveHint') }),
               h('div', { key: 'status', className: `mc-status ${state?.listenError ? 'warn' : enabled && listening ? 'ok' : ''}` }, [
                 state?.listenError
                   ? t('landropListeningError', { msg: state.listenError })
                   : enabled
-                    ? (listening ? t('landropListeningOk') : t('landropScanning'))
+                    ? (listening ? t('landropListeningOkWithTime', { time: remainingText }) : t('landropStarting'))
                     : t('landropListeningOff'),
               ]),
               h('div', { key: 'fp', className: 'mc-hint', title: state?.fingerprint ?? '' }, [
@@ -3479,6 +3511,13 @@ window.__ModuleLoader__.load({
       .mc-landrop-dot { display: inline-block; width: 8px; height: 8px; flex: none; border-radius: 50%; margin-left: 2px; }
       .mc-landrop-dot.on { background: #3fb950; box-shadow: 0 0 0 2px color-mix(in srgb, #3fb950 25%, transparent); }
       .mc-landrop-dot.off { background: var(--dsw-alias-state-error-primary, #e5534b); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5534b) 22%, transparent); }
+      .mc-switch { display: inline-flex; align-items: center; gap: 10px; padding: 2px 0; border: 0; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: var(--mc-font-small); cursor: pointer; text-align: left; }
+      .mc-switch:disabled { opacity: .55; cursor: default; }
+      .mc-switch-track { position: relative; flex: none; width: 38px; height: 22px; border-radius: 999px; background: var(--dsw-alias-border-l2, rgba(128, 128, 128, .35)); box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2, rgba(128, 128, 128, .35)); transition: background .15s ease; }
+      .mc-switch.on .mc-switch-track { background: #3fb950; box-shadow: inset 0 0 0 1px color-mix(in srgb, #3fb950 65%, transparent); }
+      .mc-switch-thumb { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transition: transform .15s ease; }
+      .mc-switch.on .mc-switch-thumb { transform: translateX(16px); }
+      .mc-switch-label { color: var(--dsw-alias-label-primary); }
       .mc-landrop-job-row { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; border-bottom: 1px solid var(--dsw-alias-border-l1); }
       .mc-landrop-job-row:last-child { border-bottom: 0; }
       .mc-landrop-job-msg { font-size: var(--mc-font-tiny); color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
@@ -5621,7 +5660,7 @@ window.__ModuleLoader__.load({
       name: 'machine-context-client',
       inject: ['slots', 'locale'],
       apply,
-      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
+      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, ActionIcon, ToggleSwitch, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
     }
     return module
   },

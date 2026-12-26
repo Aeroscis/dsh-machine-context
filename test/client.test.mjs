@@ -135,7 +135,7 @@ test('settings view, machine panel and remote modal render without throwing in s
     if (name === 'react') return reactMock
     throw new Error(`unexpected require ${name}`)
   })
-  const { ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
+  const { ActionIcon, ToggleSwitch, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
   const t = key => zh[key] ?? key
   const settingsTree = SettingsView({ t, localeCode: 'zh', onBack: () => {} })
   assert.equal(settingsTree.props.className, 'mc-settings')
@@ -269,6 +269,9 @@ test('settings view, machine panel and remote modal render without throwing in s
   assert.ok(landropTree)
   const landropReceiveTree = LandropReceiveModal({ t, onClose: () => {} })
   assert.ok(landropReceiveTree)
+  const switchTree = ToggleSwitch({ checked: true, onChange: () => {}, label: 'switch' })
+  assert.equal(switchTree.props.role, 'switch')
+  assert.equal(switchTree.props['aria-checked'], 'true')
 
   const flattenNodes = value => {
     if (value === null || typeof value !== 'object') return []

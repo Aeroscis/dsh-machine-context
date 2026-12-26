@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import dgram from 'node:dgram'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -85,6 +85,59 @@ test('LanDrop identity persists, receiver defaults to disabled and trusted lists
     assert.equal(restored.publicIdentity().fingerprint, fingerprint)
     restored.dispose()
   } finally {
+    peer.landrop.dispose()
+    rmSync(peer.dir, { recursive: true, force: true })
+  }
+})
+
+test('LanDrop receiving auto-disables after the receive window', async () => {
+  const peer = makePeer('window', { udpPort: await freeUdpPort(), receiveWindowMs: 250 })
+  try {
+    const state = await peer.landrop.setEnabled(true)
+    assert.equal(state.enabled, true)
+    assert.equal(state.listening, true)
+    assert.equal(state.receiveWindowMs, 250)
+    assert.ok(state.enabledUntil > Date.now())
+    assert.ok(state.remainingMs > 0 && state.remainingMs <= 250)
+    const closed = await waitFor(() => peer.landrop.state().enabled === false ? peer.landrop.state() : null, 3000)
+    assert.equal(closed.listening, false)
+    assert.equal(closed.enabledUntil, 0)
+    assert.equal(closed.remainingMs, 0)
+    const saved = JSON.parse(readFileSync(join(peer.dir, 'landrop.json'), 'utf8'))
+    assert.equal(saved.enabled, false)
+    assert.equal(saved.enabledUntil, 0)
+  } finally {
+    peer.landrop.dispose()
+    rmSync(peer.dir, { recursive: true, force: true })
+  }
+})
+
+test('LanDrop receiving window persists across restart when still valid', async () => {
+  const port = await freeUdpPort()
+  const peer = makePeer('persist', { udpPort: port, receiveWindowMs: 60000 })
+  let restored = null
+  try {
+    await peer.landrop.setEnabled(true)
+    const until = peer.landrop.state().enabledUntil
+    peer.landrop.dispose()
+    restored = createLandropService({
+      dataDir: peer.dir,
+      store: peer.store,
+      fieldStore: peer.fieldStore,
+      getHostname: () => 'persist.local',
+      displayName: 'persist',
+      udpPort: port,
+      receiveWindowMs: 60000,
+    })
+    await restored.startIfEnabled()
+    assert.equal(restored.state().enabled, true)
+    assert.equal(restored.state().listening, true)
+    assert.equal(restored.state().enabledUntil, until)
+    await restored.setEnabled(false)
+    assert.equal(restored.state().enabled, false)
+    assert.equal(restored.state().listening, false)
+  } finally {
+    restored?.dispose()
     peer.landrop.dispose()
     rmSync(peer.dir, { recursive: true, force: true })
   }
