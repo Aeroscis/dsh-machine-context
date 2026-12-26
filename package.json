@@ -1,6 +1,6 @@
 {
   "name": "dsh-machine-context",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Machine context for DeepSeek Harness: per-machine hardware, storage, login credentials, usage rules and services, editable in the sidebar panel and available to the model on demand via the machine_context tool. Supports local/remote (SSH) initialize and update flows, full export/import, and stores only credential reference names, never secrets. 机器上下文：按机器登记硬件、存储、登录凭据、使用规则与服务，会话首步只注入机器名索引、按需查询字段；支持本机/远程 SSH 初始化与更新、全量导出/导入，只保存凭据引用名不保存明文秘密。",
   "type": "module",
   "main": "index.js",
