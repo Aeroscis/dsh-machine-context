@@ -172,6 +172,8 @@ test('collectRemoteFacts runs the POSIX script through SSH mock and falls back t
   assert.equal(windows.facts.hostname, 'win-box')
   assert.equal(commands.length, 2)
   assert.match(commands[1], /^powershell\.exe -NoProfile -NonInteractive -EncodedCommand /u)
+  const winScript = Buffer.from(commands[1].split(' ').pop(), 'base64').toString('utf16le')
+  assert.match(winScript, /\[Console\]::OutputEncoding = \[System\.Text\.Encoding\]::UTF8/u)
 
   let calls = 0
   await assert.rejects(
