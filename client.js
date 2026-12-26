@@ -362,6 +362,11 @@ window.__ModuleLoader__.load({
       protoOther: '其他',
       landropButton: '局域网共享（LanDrop）',
       landropTitle: '局域网共享（LanDrop）',
+      landropPickMachinesTitle: '局域网共享（LanDrop）· 选择要发送的机器',
+      landropPickDevicesTitle: '局域网共享（LanDrop）· 选择接收设备',
+      landropNext: '下一步',
+      landropBack: '上一步',
+      landropSelectedSummary: '将发送 {count} 台机器：{names}',
       landropReceiveTitle: '本机接收',
       landropReceiveToggle: '允许局域网设备发现并投送',
       landropReceiveHint: '默认关闭；开启后保持可被发现。陌生设备投送会弹窗确认，已信任设备自动接收并按主机名合并到本机（自动备份，不含任何密码/私钥值）。',
@@ -760,6 +765,11 @@ window.__ModuleLoader__.load({
       protoOther: 'Other',
       landropButton: 'LAN share (LanDrop)',
       landropTitle: 'LAN share (LanDrop)',
+      landropPickMachinesTitle: 'LAN share (LanDrop) · Choose machines',
+      landropPickDevicesTitle: 'LAN share (LanDrop) · Choose devices',
+      landropNext: 'Next',
+      landropBack: 'Back',
+      landropSelectedSummary: 'Sending {count} machines: {names}',
       landropReceiveTitle: 'Receive on this machine',
       landropReceiveToggle: 'Allow LAN devices to discover and send to this machine',
       landropReceiveHint: 'Off by default; once enabled it stays discoverable. Drops from unknown devices ask for confirmation; trusted devices are accepted automatically and merged by hostname (with backup; no passwords or private keys).',
@@ -2272,9 +2282,10 @@ window.__ModuleLoader__.load({
     function LandropModal(props) {
       const { t, machines, onClose } = props
       const machineList = Array.isArray(machines) ? machines : []
+      const [step, setStep] = React.useState('machines')
       const [state, setState] = React.useState(null)
       const [devices, setDevices] = React.useState([])
-      const [scanning, setScanning] = React.useState(true)
+      const [scanning, setScanning] = React.useState(false)
       const [scanError, setScanError] = React.useState('')
       const [selectedDevices, setSelectedDevices] = React.useState([])
       const [selectedMachines, setSelectedMachines] = React.useState(() => machineList.map(machine => machine.id))
@@ -2330,7 +2341,6 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         mountedRef.current = true
         refreshState().catch(cause => { if (mountedRef.current) setLoadError(String(cause?.message ?? cause)) })
-        runScan()
         const timer = setInterval(() => { refreshState().catch(() => {}) }, 1500)
         return () => {
           mountedRef.current = false
@@ -2371,6 +2381,21 @@ window.__ModuleLoader__.load({
       const toggleMachine = machineId => setSelectedMachines(prev => prev.includes(machineId) ? prev.filter(id => id !== machineId) : [...prev, machineId])
       const allMachinesSelected = machineList.length > 0 && machineList.every(machine => selectedMachines.includes(machine.id))
       const toggleAllMachines = () => setSelectedMachines(allMachinesSelected ? [] : machineList.map(machine => machine.id))
+      const goNext = () => {
+        if (busy === true) return
+        if (selectedMachines.length === 0) {
+          setSendError(t('landropNeedMachines'))
+          return
+        }
+        setSendError('')
+        setStep('devices')
+        runScan().catch(() => {})
+      }
+      const goBack = () => {
+        if (busy === true) return
+        setSendError('')
+        setStep('machines')
+      }
       const send = async () => {
         if (busy === true) return
         if (selectedDevices.length === 0) {
@@ -2413,6 +2438,17 @@ window.__ModuleLoader__.load({
       const blocked = Array.isArray(state?.blocked) ? state.blocked : []
       const job = state?.job ?? null
       const jobTargets = Array.isArray(job?.targets) ? job.targets : []
+      const selectedMachineNames = machineList.filter(machine => selectedMachines.includes(machine.id)).map(machine => machine.name || t('noName'))
+      const summaryNames = selectedMachineNames.length > 6
+        ? `${selectedMachineNames.slice(0, 6).join(', ')}…`
+        : selectedMachineNames.join(', ')
+
+      const loadErrorNode = loadError === ''
+        ? null
+        : h('div', { key: 'load-error', className: 'mc-status error', role: 'alert', children: loadError })
+      const sendErrorNode = sendError === ''
+        ? null
+        : h('div', { key: 'send-error', className: 'mc-status error', role: 'alert', children: sendError })
 
       const machineRows = machineList.map(machine => h('label', { key: machine.id, className: 'mc-landrop-item' }, [
         h('input', {
@@ -2428,131 +2464,167 @@ window.__ModuleLoader__.load({
         ]),
       ]))
 
-      return h('div', { className: 'mc-modal-overlay' }, [
-        h('div', { key: 'dialog', className: 'mc-modal mc-landrop-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('landropTitle') }, [
-          h('div', { key: 'head', className: 'mc-modal-head' }, [
-            h('h3', { key: 'title', children: t('landropTitle') }),
+      const machinesSection = h('div', { key: 'machines', className: 'mc-landrop-section' }, [
+        h('div', { key: 'head', className: 'mc-landrop-row-head' }, [
+          h('span', { key: 'label', className: 'mc-landrop-label', children: t('landropMachinesTitle') }),
+          h('label', { key: 'all', className: 'mc-import-check' }, [
+            h('input', {
+              key: 'box',
+              type: 'checkbox',
+              checked: allMachinesSelected,
+              disabled: busy === true || machineList.length === 0,
+              onChange: toggleAllMachines,
+            }),
+            h('span', { key: 'text', children: t('landropSelectAll') }),
           ]),
-          h('div', { key: 'body', className: 'mc-modal-body' }, [
-            loadError === '' ? null : h('div', { key: 'load-error', className: 'mc-status error', role: 'alert', children: loadError }),
-            h('div', { key: 'receive', className: 'mc-landrop-section' }, [
-              h('div', { key: 'label', className: 'mc-landrop-label', children: t('landropReceiveTitle') }),
-              h('label', { key: 'toggle', className: 'mc-import-check' }, [
-                h('input', {
-                  key: 'box',
-                  type: 'checkbox',
-                  checked: enabled,
-                  disabled: busy === true || state === null,
-                  onChange: toggleEnabled,
+        ]),
+        machineList.length === 0
+          ? h('div', { key: 'empty', className: 'mc-hint', children: t('emptyList') })
+          : h('div', { key: 'list', className: 'mc-landrop-list' }, machineRows),
+        h('div', { key: 'hint', className: 'mc-hint', children: t('landropSendHint') }),
+      ])
+
+      const receiveSection = h('div', { key: 'receive', className: 'mc-landrop-section' }, [
+        h('div', { key: 'label', className: 'mc-landrop-label', children: t('landropReceiveTitle') }),
+        h('label', { key: 'toggle', className: 'mc-import-check' }, [
+          h('input', {
+            key: 'box',
+            type: 'checkbox',
+            checked: enabled,
+            disabled: busy === true || state === null,
+            onChange: toggleEnabled,
+          }),
+          h('span', { key: 'text', children: t('landropReceiveToggle') }),
+        ]),
+        h('div', { key: 'hint', className: 'mc-hint', children: t('landropReceiveHint') }),
+        h('div', { key: 'status', className: `mc-status ${state?.listenError ? 'warn' : enabled && listening ? 'ok' : ''}` }, [
+          state?.listenError
+            ? t('landropListeningError', { msg: state.listenError })
+            : enabled
+              ? (listening ? t('landropListeningOk') : t('landropScanning'))
+              : t('landropListeningOff'),
+        ]),
+        h('div', { key: 'fp', className: 'mc-hint', title: state?.fingerprint ?? '' }, [
+          t('landropFingerprint', { fp: state?.shortFingerprint ?? '…' }),
+        ]),
+        trusted.length === 0 ? null : h('div', { key: 'trusted', className: 'mc-landrop-inline-list' }, [
+          h('div', { key: 'label', className: 'mc-import-label', children: t('landropTrustedTitle') }),
+          ...trusted.map(entry => h('div', { key: entry.fingerprint, className: 'mc-landrop-inline-row' }, [
+            h('span', { key: 'text', children: `${entry.name || t('noName')}${entry.hostname ? ` · ${entry.hostname}` : ''} · ${entry.shortFingerprint}` }),
+            h('button', {
+              key: 'remove',
+              type: 'button',
+              className: 'mc-link-btn',
+              disabled: busy === true,
+              onClick: () => updateTrust(entry.fingerprint, 'untrust'),
+              children: t('landropRemove'),
+            }),
+          ])),
+        ]),
+        blocked.length === 0 ? null : h('div', { key: 'blocked', className: 'mc-landrop-inline-list' }, [
+          h('div', { key: 'label', className: 'mc-import-label', children: t('landropBlockedTitle') }),
+          ...blocked.map(entry => h('div', { key: entry.fingerprint, className: 'mc-landrop-inline-row' }, [
+            h('span', { key: 'text', children: `${entry.name || t('noName')}${entry.hostname ? ` · ${entry.hostname}` : ''} · ${entry.shortFingerprint}` }),
+            h('button', {
+              key: 'unblock',
+              type: 'button',
+              className: 'mc-link-btn',
+              disabled: busy === true,
+              onClick: () => updateTrust(entry.fingerprint, 'unblock'),
+              children: t('landropUnblock'),
+            }),
+          ])),
+        ]),
+      ])
+
+      const devicesSection = h('div', { key: 'devices', className: 'mc-landrop-section' }, [
+        h('div', { key: 'head', className: 'mc-landrop-row-head' }, [
+          h('span', { key: 'label', className: 'mc-landrop-label', children: t('landropDevicesTitle') }),
+          h('button', {
+            key: 'rescan',
+            type: 'button',
+            className: 'mc-btn',
+            disabled: scanning === true || busy === true,
+            onClick: () => { runScan().catch(() => {}) },
+            children: scanning === true ? t('landropScanning') : t('landropRescan'),
+          }),
+        ]),
+        h('div', { key: 'hint', className: 'mc-hint', children: t('landropDevicesHint') }),
+        scanError === '' ? null : h('div', { key: 'scan-error', className: 'mc-status warn', children: scanError }),
+        devices.length === 0
+          ? h('div', { key: 'empty', className: 'mc-hint', children: scanning === true ? t('landropScanning') : t('landropNoDevices') })
+          : h('div', { key: 'list', className: 'mc-landrop-list' }, devices.map(device => h('label', { key: device.deviceId, className: 'mc-landrop-item' }, [
+              h('input', {
+                key: 'box',
+                type: 'checkbox',
+                checked: selectedDevices.includes(device.deviceId),
+                disabled: busy === true,
+                onChange: () => toggleDevice(device.deviceId),
+              }),
+              h('span', { key: 'text', className: 'mc-landrop-item-text' }, [
+                h('span', {
+                  key: 'meta',
+                  children: t('landropDeviceMeta', {
+                    name: device.name || t('noName'),
+                    hostname: device.hostname || t('noHostname'),
+                    address: device.address,
+                    fp: device.shortFingerprint,
+                  }),
                 }),
-                h('span', { key: 'text', children: t('landropReceiveToggle') }),
               ]),
-              h('div', { key: 'hint', className: 'mc-hint', children: t('landropReceiveHint') }),
-              h('div', { key: 'status', className: `mc-status ${state?.listenError ? 'warn' : enabled && listening ? 'ok' : ''}` }, [
-                state?.listenError
-                  ? t('landropListeningError', { msg: state.listenError })
-                  : enabled
-                    ? (listening ? t('landropListeningOk') : t('landropScanning'))
-                    : t('landropListeningOff'),
-              ]),
-              h('div', { key: 'fp', className: 'mc-hint', title: state?.fingerprint ?? '' }, [
-                t('landropFingerprint', { fp: state?.shortFingerprint ?? '…' }),
-              ]),
-              trusted.length === 0 ? null : h('div', { key: 'trusted', className: 'mc-landrop-inline-list' }, [
-                h('div', { key: 'label', className: 'mc-import-label', children: t('landropTrustedTitle') }),
-                ...trusted.map(entry => h('div', { key: entry.fingerprint, className: 'mc-landrop-inline-row' }, [
-                  h('span', { key: 'text', children: `${entry.name || t('noName')}${entry.hostname ? ` · ${entry.hostname}` : ''} · ${entry.shortFingerprint}` }),
-                  h('button', {
-                    key: 'remove',
-                    type: 'button',
-                    className: 'mc-link-btn',
-                    disabled: busy === true,
-                    onClick: () => updateTrust(entry.fingerprint, 'untrust'),
-                    children: t('landropRemove'),
-                  }),
-                ])),
-              ]),
-              blocked.length === 0 ? null : h('div', { key: 'blocked', className: 'mc-landrop-inline-list' }, [
-                h('div', { key: 'label', className: 'mc-import-label', children: t('landropBlockedTitle') }),
-                ...blocked.map(entry => h('div', { key: entry.fingerprint, className: 'mc-landrop-inline-row' }, [
-                  h('span', { key: 'text', children: `${entry.name || t('noName')}${entry.hostname ? ` · ${entry.hostname}` : ''} · ${entry.shortFingerprint}` }),
-                  h('button', {
-                    key: 'unblock',
-                    type: 'button',
-                    className: 'mc-link-btn',
-                    disabled: busy === true,
-                    onClick: () => updateTrust(entry.fingerprint, 'unblock'),
-                    children: t('landropUnblock'),
-                  }),
-                ])),
-              ]),
+            ]))),
+      ])
+
+      const jobSection = job === null ? null : h('div', { key: 'job', className: 'mc-landrop-section' }, [
+        h('div', { key: 'label', className: 'mc-landrop-label', children: t('landropJobTitle') }),
+        h('div', { key: 'list', className: 'mc-landrop-inline-list' }, jobTargets.map(target => h('div', { key: target.deviceId, className: 'mc-landrop-inline-row' }, [
+          h('span', { key: 'name', children: `${target.name || t('noName')}${target.hostname ? ` · ${target.hostname}` : ''}` }),
+          h('span', { key: 'status', className: `mc-landrop-status ${target.status}`, title: target.message || '', children: statusLabel(target.status) }),
+        ]))),
+      ])
+
+      const bodyChildren = step === 'machines'
+        ? [loadErrorNode, machinesSection, sendErrorNode]
+        : [
+            loadErrorNode,
+            h('div', { key: 'summary', className: 'mc-landrop-section' }, [
+              h('div', { key: 'label', className: 'mc-landrop-label', children: t('landropMachinesTitle') }),
+              h('div', { key: 'text', className: 'mc-hint', children: t('landropSelectedSummary', { count: selectedMachineNames.length, names: summaryNames }) }),
             ]),
-            h('div', { key: 'devices', className: 'mc-landrop-section' }, [
-              h('div', { key: 'head', className: 'mc-landrop-row-head' }, [
-                h('span', { key: 'label', className: 'mc-landrop-label', children: t('landropDevicesTitle') }),
-                h('button', {
-                  key: 'rescan',
-                  type: 'button',
-                  className: 'mc-btn',
-                  disabled: scanning === true || busy === true,
-                  onClick: () => { runScan().catch(() => {}) },
-                  children: scanning === true ? t('landropScanning') : t('landropRescan'),
-                }),
-              ]),
-              h('div', { key: 'hint', className: 'mc-hint', children: t('landropDevicesHint') }),
-              scanError === '' ? null : h('div', { key: 'scan-error', className: 'mc-status warn', children: scanError }),
-              devices.length === 0
-                ? h('div', { key: 'empty', className: 'mc-hint', children: scanning === true ? t('landropScanning') : t('landropNoDevices') })
-                : h('div', { key: 'list', className: 'mc-landrop-list' }, devices.map(device => h('label', { key: device.deviceId, className: 'mc-landrop-item' }, [
-                    h('input', {
-                      key: 'box',
-                      type: 'checkbox',
-                      checked: selectedDevices.includes(device.deviceId),
-                      disabled: busy === true,
-                      onChange: () => toggleDevice(device.deviceId),
-                    }),
-                    h('span', { key: 'text', className: 'mc-landrop-item-text' }, [
-                      h('span', {
-                        key: 'meta',
-                        children: t('landropDeviceMeta', {
-                          name: device.name || t('noName'),
-                          hostname: device.hostname || t('noHostname'),
-                          address: device.address,
-                          fp: device.shortFingerprint,
-                        }),
-                      }),
-                    ]),
-                  ]))),
-            ]),
-            h('div', { key: 'machines', className: 'mc-landrop-section' }, [
-              h('div', { key: 'head', className: 'mc-landrop-row-head' }, [
-                h('span', { key: 'label', className: 'mc-landrop-label', children: t('landropMachinesTitle') }),
-                h('label', { key: 'all', className: 'mc-import-check' }, [
-                  h('input', {
-                    key: 'box',
-                    type: 'checkbox',
-                    checked: allMachinesSelected,
-                    disabled: busy === true || machineList.length === 0,
-                    onChange: toggleAllMachines,
-                  }),
-                  h('span', { key: 'text', children: t('landropSelectAll') }),
-                ]),
-              ]),
-              machineList.length === 0
-                ? h('div', { key: 'empty', className: 'mc-hint', children: t('emptyList') })
-                : h('div', { key: 'list', className: 'mc-landrop-list' }, machineRows),
-              h('div', { key: 'hint', className: 'mc-hint', children: t('landropSendHint') }),
-            ]),
-            job === null ? null : h('div', { key: 'job', className: 'mc-landrop-section' }, [
-              h('div', { key: 'label', className: 'mc-landrop-label', children: t('landropJobTitle') }),
-              h('div', { key: 'list', className: 'mc-landrop-inline-list' }, jobTargets.map(target => h('div', { key: target.deviceId, className: 'mc-landrop-inline-row' }, [
-                h('span', { key: 'name', children: `${target.name || t('noName')}${target.hostname ? ` · ${target.hostname}` : ''}` }),
-                h('span', { key: 'status', className: `mc-landrop-status ${target.status}`, title: target.message || '', children: statusLabel(target.status) }),
-              ]))),
-            ]),
-            sendError === '' ? null : h('div', { key: 'send-error', className: 'mc-status error', role: 'alert', children: sendError }),
-          ]),
-          h('div', { key: 'foot', className: 'mc-modal-foot' }, [
+            devicesSection,
+            receiveSection,
+            jobSection,
+            sendErrorNode,
+          ]
+
+      const footerChildren = step === 'machines'
+        ? [
+            h('button', {
+              key: 'cancel',
+              type: 'button',
+              className: 'mc-btn',
+              disabled: busy === true,
+              onClick: onClose,
+              children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('cancel') })],
+            }),
+            h('button', {
+              key: 'next',
+              type: 'button',
+              className: 'mc-btn primary',
+              disabled: busy === true || selectedMachines.length === 0,
+              onClick: goNext,
+              children: [h(ActionIcon, { key: 'icon', name: 'landrop' }), h('span', { key: 'label', children: t('landropNext') })],
+            }),
+          ]
+        : [
+            h('button', {
+              key: 'back',
+              type: 'button',
+              className: 'mc-btn',
+              disabled: busy === true,
+              onClick: goBack,
+              children: t('landropBack'),
+            }),
             h('button', {
               key: 'close',
               type: 'button',
@@ -2569,7 +2641,21 @@ window.__ModuleLoader__.load({
               onClick: send,
               children: [h(ActionIcon, { key: 'icon', name: 'landrop' }), h('span', { key: 'label', children: busy === true ? t('landropSending') : t('landropSend') })],
             }),
+          ]
+
+      return h('div', { className: 'mc-modal-overlay' }, [
+        h('div', {
+          key: 'dialog',
+          className: 'mc-modal mc-landrop-modal',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': step === 'machines' ? t('landropPickMachinesTitle') : t('landropPickDevicesTitle'),
+        }, [
+          h('div', { key: 'head', className: 'mc-modal-head' }, [
+            h('h3', { key: 'title', children: step === 'machines' ? t('landropPickMachinesTitle') : t('landropPickDevicesTitle') }),
           ]),
+          h('div', { key: 'body', className: 'mc-modal-body' }, bodyChildren),
+          h('div', { key: 'foot', className: 'mc-modal-foot' }, footerChildren),
         ]),
       ])
     }
