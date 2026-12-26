@@ -25,6 +25,7 @@ import {
   renderStorageErrorWarning,
 } from './lib/inject.js'
 import { API_PREFIX, createRoutes } from './lib/routes.js'
+import { createLandropService } from './lib/landrop.js'
 import { loadInjectionSettings } from './lib/settings.js'
 import { createPromptInstructionsMessage } from './lib/session-flow.js'
 import { MachineContextStore, StoreError } from './lib/store.js'
@@ -58,6 +59,11 @@ export function apply(ctx) {
       /* logging must never break business flow */
     }
   }
+  const landrop = createLandropService({ dataDir, store, fieldStore, getHostname, log })
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => () => landrop.dispose(), 'dsh-machine-context: landrop')
+  }
+  void landrop.startIfEnabled().catch(error => log('warn', `LanDrop 启动失败：${messageOf(error)}`))
 
   /** 查一个凭据引用名的配置状态（不含值）；服务不存在或查询失败返回 undefined。 */
   async function describeCredential(ref) {
@@ -241,6 +247,7 @@ export function apply(ctx) {
       fieldStore,
       pendingPrompts,
       pendingProbes,
+      landrop,
       getHostname,
       state: buildState,
       detect: detectFacts,

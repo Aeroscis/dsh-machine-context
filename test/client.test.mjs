@@ -46,7 +46,7 @@ test('client module loads and registers sidebar panel + main panel', () => {
     },
     slots: {
       inject(owner, fn) {
-        assert.ok(owner === 'sidebar.panellist' || owner === 'main')
+        assert.ok(owner === 'sidebar.panellist' || owner === 'main' || owner === 'shell.overlay')
         return fn()
       },
       register(options, component) {
@@ -126,7 +126,7 @@ test('settings view, machine panel and remote modal render without throwing in s
   })
   const reactMock = {
     createElement: (type, props, ...children) => ({ type, props, children }),
-    useState: initial => [initial, () => {}],
+    useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
     useEffect: () => {},
     useCallback: fn => fn,
     useRef: initial => ({ current: initial }),
@@ -135,7 +135,7 @@ test('settings view, machine panel and remote modal render without throwing in s
     if (name === 'react') return reactMock
     throw new Error(`unexpected require ${name}`)
   })
-  const { ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
+  const { ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropIncomingOverlay, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
   const t = key => zh[key] ?? key
   const settingsTree = SettingsView({ t, localeCode: 'zh', onBack: () => {} })
   assert.equal(settingsTree.props.className, 'mc-settings')
@@ -235,6 +235,13 @@ test('settings view, machine panel and remote modal render without throwing in s
     onCancel: () => {},
   })
   assert.ok(keyTree)
+  assert.equal(typeof LandropIncomingOverlay, 'function')
+  const landropTree = LandropModal({
+    t,
+    machines: [{ id: 'm1', name: 'A', hostname: 'a.local' }],
+    onClose: () => {},
+  })
+  assert.ok(landropTree)
 
   const flattenNodes = value => {
     if (value === null || typeof value !== 'object') return []

@@ -36,7 +36,7 @@ function fakeResponse() {
   return res
 }
 
-function setup() {
+function setup(overrides = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'mc-routes-'))
   const dataDir = dir
   const sshDir = join(dir, 'ssh')
@@ -122,6 +122,7 @@ function setup() {
       ...store.snapshot('desk-win11'),
       authStatus: Object.fromEntries([...credentials.keys()].map(ref => [ref, { configured: true }])),
     }),
+    ...overrides,
   })
   const byPath = path => routes.find(route => route.path.endsWith(path))
   return { dir, dataDir, sshDir, store, fieldStore, routes, byPath, logs, credentials, pendingPrompts, pendingProbes, remoteConnections, createdSessions, sentMessages, selectedModels, ctx }
@@ -595,6 +596,70 @@ test('export and import routes preview and apply a transfer payload', async () =
     assert.equal(nas.access[0].alias, '')
     assert.equal(nas.access[0].authRef, '')
     assert.equal(response.body.state.machines.length, 3)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('landrop routes proxy state, enabled, scan, send, respond and trust', async () => {
+  const calls = []
+  const baseState = {
+    enabled: false,
+    listening: false,
+    listenError: '',
+    fingerprint: 'f'.repeat(64),
+    shortFingerprint: 'ffff-ffff-ffff-ffff',
+    trusted: [],
+    blocked: [],
+    pending: [],
+    job: null,
+    lastNotice: null,
+  }
+  const fake = {
+    state: () => baseState,
+    setEnabled: async enabled => {
+      calls.push(['enabled', enabled])
+      return { ...baseState, enabled }
+    },
+    scan: async () => {
+      calls.push(['scan'])
+      return { devices: [], error: '' }
+    },
+    send: body => {
+      calls.push(['send', body])
+      return { id: 'job-1', status: 'running', targets: [] }
+    },
+    respond: async (requestId, action) => {
+      calls.push(['respond', requestId, action])
+      return { requestId, action, accepted: action === 'accept' }
+    },
+    updateTrust: (fingerprint, action) => {
+      calls.push(['trust', fingerprint, action])
+      return baseState
+    },
+  }
+  const { dir, byPath } = setup({ landrop: fake })
+  try {
+    let response = await call(byPath('/landrop/state'), 'GET')
+    assert.equal(response.body.ok, true)
+    assert.equal(response.body.state.enabled, false)
+
+    response = await call(byPath('/landrop/enabled'), 'POST', { enabled: true })
+    assert.equal(response.body.state.enabled, true)
+
+    response = await call(byPath('/landrop/scan'), 'POST', {})
+    assert.deepEqual(response.body.devices, [])
+
+    response = await call(byPath('/landrop/send'), 'POST', { deviceIds: ['d1'], machineIds: ['m1'] })
+    assert.equal(response.body.job.id, 'job-1')
+
+    response = await call(byPath('/landrop/respond'), 'POST', { requestId: 'r1', action: 'accept' })
+    assert.equal(response.body.result.accepted, true)
+
+    response = await call(byPath('/landrop/trust'), 'POST', { fingerprint: 'abc', action: 'untrust' })
+    assert.equal(response.body.ok, true)
+
+    assert.deepEqual(calls.map(item => item[0]), ['enabled', 'scan', 'send', 'respond', 'trust'])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
