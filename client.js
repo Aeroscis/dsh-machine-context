@@ -46,12 +46,12 @@ window.__ModuleLoader__.load({
       remotePassword: 'SSH 密码',
       remotePrivateKey: 'SSH 私钥内容（PEM / OpenSSH 格式）',
       remoteKeySelect: '选择本机私钥',
-      remoteNoLocalKeys: '~/.ssh 下没有找到可用的私钥，请改用手动输入私钥、密码或 SSH Agent / 别名。',
+      remoteNoLocalKeys: '~/.ssh 下没有找到可用的私钥，请改用密码或 SSH Agent / 别名，或把私钥放到 ~/.ssh。',
       remoteKeyEncryptedSuffix: '（带口令）',
       remoteKeyHint: '这里填本机持有的 SSH 私钥，对应的公钥需要已经放进远程机器的 ~/.ssh/authorized_keys；也可以用本机 ssh-agent 或 ~/.ssh/config 别名。',
       remoteAlias: 'SSH 别名（~/.ssh/config）',
       remoteAliasHint: '填写别名时优先使用别名；不填别名则用上方主机/端口/用户名配合本机 ssh-agent。',
-      remoteCredentialHint: '凭据只在本次远程采集时保存在插件内存里，不进入 AI 对话记录；采集完成后会询问是否保存到 DSH 凭据服务。',
+      remoteCredentialHint: '凭据只在本次远程采集时保存在插件内存里，不进入 AI 对话记录；密码在采集完成后会询问是否保存到 DSH 凭据服务，本机私钥文件只记录路径、不保存私钥内容。',
       remoteWindowsHint: '目标为 Windows 时需先启用 OpenSSH Server（可选功能）并放行 SSH 端口。',
       remoteStart: '开始采集',
       remoteStarting: '正在连接并采集…',
@@ -78,8 +78,8 @@ window.__ModuleLoader__.load({
       importModeOverwriteHint: '用文件里的机器记录整份替换当前机器上下文；当前数据会自动备份。',
       importModeMerge: '增量导入（按主机名合并）',
       importModeMergeHint: '按机器真实主机名匹配：已有同主机名记录更新，新机器追加，其它本机记录保留。',
-      importKeepRefs: '保留导入的凭据引用名与 SSH 别名',
-      importKeepRefsHint: '默认清空（推荐）：保留协议/端口/用户名，清空本机视角的 authRef/alias；勾选后保留原引用名/别名，需各机器自行配置同名凭据。',
+      importKeepRefs: '保留导入的凭据引用名、SSH 别名与私钥路径',
+      importKeepRefsHint: '默认保留（推荐）：引用名、别名与私钥路径随记录一起导入，方便各机器复用同名引用和同一私钥路径；本机未配置的引用或无效路径会在面板标红并可一键设置。取消勾选则导入时清空这三项。',
       importLocalFound: '将在导入文件中找到本机记录：{name}（{hostname}）',
       importLocalMissing: '导入文件里没有本机 {hostname} 的记录；导入时会保留本机当前记录。',
       importLocalMissingNoExisting: '导入文件里没有本机 {hostname} 的记录，且本机当前也没有登记记录。',
@@ -251,9 +251,27 @@ window.__ModuleLoader__.load({
       fieldProtocol: '协议',
       fieldPort: '端口',
       fieldUser: '用户名',
+      fieldAuthType: '认证方式',
+      fieldCredential: '凭据',
+      accessAuthPassword: '密码（凭据引用）',
+      accessAuthPrivateKey: '私钥文件',
+      accessAuthAlias: 'SSH 别名',
+      fieldKeyPath: '私钥路径',
+      fieldKeyPathPh: '~/.ssh/id_ed25519',
+      fieldKeyPathHint: '只记录私钥文件路径，不保存私钥内容；从 ~/.ssh 下选择，或手动填写 / 选择其它路径。',
       fieldAlias: '别名',
       fieldAuthRef: '凭据引用名',
-      fieldAuthHint: '「凭据引用名」只填名字（字母、数字、下划线且不能以数字开头，例如 SSH_LAPTOP）；填好后点输入框右侧的「设置」或「更新」，把值写入 DSH 凭据服务（也可提前设同名环境变量）。',
+      fieldAuthHint: '密码：凭据引用名只填名字（字母、数字、下划线且不能以数字开头，例如 SSH_LAPTOP），点右侧「设置」/「更新」把密码写入 DSH 凭据服务；私钥文件：只填本机私钥路径（如 ~/.ssh/id_ed25519），不保存私钥内容，路径无效会标红，点右侧「设置」/「更换」可从 ~/.ssh 选择或选文件；SSH 别名：填 ~/.ssh/config 里的别名，走本机 ssh-agent。',
+      keyPickTitle: '选择 SSH 私钥',
+      keyPickLocalList: '~/.ssh 下的私钥',
+      keyPickEmpty: '~/.ssh 下没有找到私钥；可在下方手动填写路径，或点「选择文件…」从其它位置选。',
+      keyPickCustom: '自定义路径',
+      keyPickCustomPh: '~/.ssh/id_ed25519 或绝对路径',
+      keyPickBrowse: '选择文件…',
+      keyPickConfirm: '确定',
+      keyPickBrowsing: '正在打开文件选择框…',
+      keyPickBrowseFailed: '无法打开文件选择框',
+      keyPickInvalid: '私钥文件不存在或不是有效的 SSH 私钥',
       fieldAuthWarning: '不要在这里或对话里填明文密码、私钥、token。',
       fieldAuthConfigured: '凭据已配置',
       fieldAuthUnconfigured: '凭据未配置',
@@ -372,12 +390,12 @@ window.__ModuleLoader__.load({
       remotePassword: 'SSH password',
       remotePrivateKey: 'SSH private key content (PEM / OpenSSH)',
       remoteKeySelect: 'Choose a local private key',
-      remoteNoLocalKeys: 'No usable private keys found under ~/.ssh; enter a private key manually, use a password, or use the SSH agent / alias.',
+      remoteNoLocalKeys: 'No usable private keys found under ~/.ssh; use a password or the SSH agent / alias, or put the key under ~/.ssh.',
       remoteKeyEncryptedSuffix: ' (passphrase-protected)',
       remoteKeyHint: 'Enter the SSH private key held on this machine; its matching public key must already be in the remote ~/.ssh/authorized_keys. You can also use the local ssh-agent or a ~/.ssh/config alias.',
       remoteAlias: 'SSH alias (~/.ssh/config)',
       remoteAliasHint: 'When an alias is set it takes precedence; otherwise host / port / user with the local ssh-agent are used.',
-      remoteCredentialHint: 'The credential stays in plugin memory only during this probe and never enters the AI conversation; after collection you will be asked whether to save it to the DSH credential service.',
+      remoteCredentialHint: 'The credential stays in plugin memory only during this probe and never enters the AI conversation; after collection a password asks whether to save it to the DSH credential service, while a local private key only records its path and never stores the key content.',
       remoteWindowsHint: 'For Windows targets, enable the OpenSSH Server optional feature and allow the SSH port first.',
       remoteStart: 'Start collecting',
       remoteStarting: 'Connecting and collecting…',
@@ -404,8 +422,8 @@ window.__ModuleLoader__.load({
       importModeOverwriteHint: 'Replace the current machine context with the records in this file; current data is backed up automatically.',
       importModeMerge: 'Merge incrementally (by hostname)',
       importModeMergeHint: 'Match by real hostname: existing records with the same hostname are updated, new ones appended, other local records kept.',
-      importKeepRefs: 'Keep imported credential refs and SSH aliases',
-      importKeepRefsHint: 'Default clears them (recommended): protocol/port/user stay, authRef/alias are cleared because they belong to the source machine; keep them only if each machine configures the same refs.',
+      importKeepRefs: 'Keep imported credential refs, SSH aliases and private-key paths',
+      importKeepRefsHint: 'Kept by default (recommended): ref names, aliases and private-key paths come with the record so machines can reuse the same refs and key paths; missing refs or invalid paths are marked in red with one-click setup. Uncheck to clear all three on import.',
       importLocalFound: 'This machine found in file: {name} ({hostname})',
       importLocalMissing: 'No record for this machine ({hostname}) in the file; the existing local record will be kept.',
       importLocalMissingNoExisting: 'No record for this machine ({hostname}) in the file, and this machine has no local record yet.',
@@ -577,9 +595,27 @@ window.__ModuleLoader__.load({
       fieldProtocol: 'Protocol',
       fieldPort: 'Port',
       fieldUser: 'User',
+      fieldAuthType: 'Auth method',
+      fieldCredential: 'Credential',
+      accessAuthPassword: 'Password (credential ref)',
+      accessAuthPrivateKey: 'Private key file',
+      accessAuthAlias: 'SSH alias',
+      fieldKeyPath: 'Private key path',
+      fieldKeyPathPh: '~/.ssh/id_ed25519',
+      fieldKeyPathHint: 'Only the private-key file path is stored, never the key content; pick one under ~/.ssh or enter / choose another path.',
       fieldAlias: 'Alias',
       fieldAuthRef: 'Credential ref',
-      fieldAuthHint: '“Credential ref” is only a name (letters, digits, underscores, not starting with a digit; e.g. SSH_LAPTOP). Click Set or Update at the right of the input to store the value in the DSH credential service (or predefine a same-named environment variable).',
+      fieldAuthHint: 'Password: the credential ref is only a name (letters, digits, underscores, not starting with a digit; e.g. SSH_LAPTOP); click Set / Update at the right to store the password in the DSH credential service. Private key file: only the local private-key path is stored (e.g. ~/.ssh/id_ed25519), never the key content; an invalid path is marked in red, and Set / Replace opens the ~/.ssh key list or a file chooser. SSH alias: a ~/.ssh/config alias used with the local ssh-agent.',
+      keyPickTitle: 'Choose SSH private key',
+      keyPickLocalList: 'Private keys under ~/.ssh',
+      keyPickEmpty: 'No private keys found under ~/.ssh; type a path below or click “Choose file…” to pick one elsewhere.',
+      keyPickCustom: 'Custom path',
+      keyPickCustomPh: '~/.ssh/id_ed25519 or an absolute path',
+      keyPickBrowse: 'Choose file…',
+      keyPickConfirm: 'OK',
+      keyPickBrowsing: 'Opening file chooser…',
+      keyPickBrowseFailed: 'Could not open file chooser',
+      keyPickInvalid: 'Private key file does not exist or is not a valid SSH private key',
       fieldAuthWarning: 'Never enter a password, private key, or token here or in chat.',
       fieldAuthConfigured: 'Credential configured',
       fieldAuthUnconfigured: 'Credential not configured',
@@ -788,8 +824,31 @@ window.__ModuleLoader__.load({
       for (const key of ['storage', 'addresses', 'access', 'custom', 'tags']) {
         if (!Array.isArray(draft[key])) draft[key] = []
       }
+      draft.access = draft.access.map(normalizeAccessRow)
       draft.services = Array.isArray(draft.services) ? draft.services.map(normalizeServiceDraft) : []
       return draft
+    }
+
+    function accessAuthTypeOf(row) {
+      const raw = typeof row?.authType === 'string' ? row.authType.trim() : ''
+      if (raw === 'password' || raw === 'privateKey' || raw === 'alias') return raw
+      if (typeof row?.keyPath === 'string' && row.keyPath.trim().length > 0) return 'privateKey'
+      if (typeof row?.authRef === 'string' && row.authRef.trim().length > 0) return 'password'
+      if (typeof row?.alias === 'string' && row.alias.trim().length > 0) return 'alias'
+      return 'password'
+    }
+
+    function normalizeAccessRow(row) {
+      const source = row !== null && typeof row === 'object' && !Array.isArray(row) ? row : {}
+      return {
+        protocol: typeof source.protocol === 'string' ? source.protocol : '',
+        port: typeof source.port === 'string' ? source.port : '',
+        user: typeof source.user === 'string' ? source.user : '',
+        authType: accessAuthTypeOf(source),
+        keyPath: typeof source.keyPath === 'string' ? source.keyPath : '',
+        alias: typeof source.alias === 'string' ? source.alias : '',
+        authRef: typeof source.authRef === 'string' ? source.authRef : '',
+      }
     }
 
     function chooseMachine(snapshot, preferId) {
@@ -1055,10 +1114,13 @@ window.__ModuleLoader__.load({
       const update = (index, key, value) => {
         onChange(list.map((row, at) => at === index ? { ...(row ?? {}), [key]: value } : row))
       }
+      const patch = (index, values) => {
+        onChange(list.map((row, at) => at === index ? { ...(row ?? {}), ...values } : row))
+      }
       const remove = index => onChange(list.filter((_, at) => at !== index))
       const add = () => {
         const row = {}
-        for (const column of columns) row[column.key] = ''
+        for (const column of columns) row[column.key] = column.defaultValue ?? ''
         onChange([...list, row])
       }
       return h('div', { className: 'mc-list-editor' }, [
@@ -1076,7 +1138,7 @@ window.__ModuleLoader__.load({
               style: { gridTemplateColumns },
             }, [
               ...columns.map(column => column.renderCell !== undefined
-                ? h('div', { key: column.key, className: 'mc-cell' }, column.renderCell(row, value => update(index, column.key, value)))
+                ? h('div', { key: column.key, className: 'mc-cell' }, column.renderCell(row, value => update(index, column.key, value), values => patch(index, values), index))
                 : column.options !== undefined
                 ? h(SelectInput, {
                     key: column.key,
@@ -1131,6 +1193,77 @@ window.__ModuleLoader__.load({
               children: actionLabel,
             })
           : null,
+      ])
+    }
+
+    function KeyPickerModal(props) {
+      const { t, target, busy, error, onChoose, onBrowse, onCancel } = props
+      const keys = Array.isArray(target?.keys) ? target.keys : []
+      const [customPath, setCustomPath] = React.useState(target?.current ?? '')
+      React.useEffect(() => { setCustomPath(target?.current ?? '') }, [target?.current])
+      const trimmed = customPath.trim()
+      return h('div', { className: 'mc-modal-overlay' }, [
+        h('div', { key: 'dialog', className: 'mc-modal mc-key-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('keyPickTitle') }, [
+          h('div', { key: 'head', className: 'mc-modal-head' }, [
+            h('h3', { key: 'title', children: t('keyPickTitle') }),
+          ]),
+          h('div', { key: 'body', className: 'mc-modal-body' }, [
+            h('div', { key: 'hint', className: 'mc-hint', children: t('fieldKeyPathHint') }),
+            h('div', { key: 'local-label', className: 'mc-import-label', children: t('keyPickLocalList') }),
+            keys.length === 0
+              ? h('div', { key: 'empty', className: 'mc-hint', children: t('keyPickEmpty') })
+              : h('div', { key: 'key-list', className: 'mc-key-list' }, keys.map(key => h('button', {
+                  key: key.name,
+                  type: 'button',
+                  className: 'mc-key-option',
+                  disabled: busy === true,
+                  onClick: () => onChoose(key.path ?? `~/.ssh/${key.name}`),
+                }, [
+                  h('span', { key: 'path', className: 'mc-key-option-path', children: key.path ?? `~/.ssh/${key.name}` }),
+                  key.encrypted === true ? h('span', { key: 'enc', className: 'mc-key-option-note', children: t('remoteKeyEncryptedSuffix') }) : null,
+                ]))),
+            h('div', { key: 'custom-label', className: 'mc-import-label', children: t('keyPickCustom') }),
+            h('div', { key: 'custom-row', className: 'mc-key-custom' }, [
+              h(TextInput, {
+                key: 'custom-input',
+                value: customPath,
+                placeholder: t('keyPickCustomPh'),
+                ariaLabel: t('keyPickCustom'),
+                disabled: busy === true,
+                onChange: value => setCustomPath(value),
+              }),
+              h('button', {
+                key: 'browse',
+                type: 'button',
+                className: 'mc-btn',
+                disabled: busy === true,
+                onClick: () => onBrowse(),
+                children: busy === true ? t('keyPickBrowsing') : t('keyPickBrowse'),
+              }),
+              h('button', {
+                key: 'confirm',
+                type: 'button',
+                className: 'mc-btn primary',
+                disabled: busy === true || trimmed.length === 0,
+                onClick: () => onChoose(trimmed),
+                children: t('keyPickConfirm'),
+              }),
+            ]),
+            error !== null && error !== undefined && error !== ''
+              ? h('div', { key: 'error', className: 'mc-status error', role: 'alert', children: error })
+              : null,
+          ]),
+          h('div', { key: 'foot', className: 'mc-modal-foot' }, [
+            h('button', {
+              key: 'cancel',
+              type: 'button',
+              className: 'mc-btn',
+              disabled: busy === true,
+              onClick: onCancel,
+              children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('cancel') })],
+            }),
+          ]),
+        ]),
       ])
     }
 
@@ -1247,6 +1380,7 @@ window.__ModuleLoader__.load({
         onStartCredential, onCancelCredential, onChangeCredentialSecret, onSaveCredential,
         onRequestClearCredential, onConfirmClearCredential, onCancelClearCredential,
         onOpenService, onAddService,
+        onPickKeyPath,
         onInitLocal, onUpdateLocal, onInitRemote, onUpdateRemote, starting, localActionsDisabled, updateDisabled, updateTitle, remoteUpdateDisabled,
       } = props
       const uiBusy = busy === true || credentialBusy === true
@@ -1467,17 +1601,74 @@ window.__ModuleLoader__.load({
                 onChange: rows => onChangeField('access', rows),
                 t,
                 addLabel: t('addRow'),
-                gridTemplateColumns: 'minmax(80px, .7fr) 70px minmax(80px, .8fr) minmax(80px, .8fr) minmax(120px, 1fr) 30px',
-                minWidth: '520px',
+                gridTemplateColumns: 'minmax(70px, .6fr) 56px minmax(70px, .7fr) minmax(120px, .9fr) minmax(180px, 1.6fr) 30px',
+                minWidth: '620px',
                 columns: [
                   { key: 'protocol', label: t('fieldProtocol'), options: protocolOptions },
                   { key: 'port', label: t('fieldPort'), placeholder: t('fieldPort') },
                   { key: 'user', label: t('fieldUser'), placeholder: t('fieldUser') },
-                  { key: 'alias', label: t('fieldAlias'), placeholder: t('fieldAlias') },
                   {
-                    key: 'authRef',
-                    label: t('fieldAuthRef'),
-                    renderCell: (row, setValue) => {
+                    key: 'authType',
+                    label: t('fieldAuthType'),
+                    defaultValue: 'password',
+                    renderCell: (row, setValue, patch) => {
+                      const type = accessAuthTypeOf(row)
+                      return h(SelectInput, {
+                        value: type,
+                        options: [
+                          { value: 'password', label: t('accessAuthPassword') },
+                          { value: 'privateKey', label: t('accessAuthPrivateKey') },
+                          { value: 'alias', label: t('accessAuthAlias') },
+                        ],
+                        ariaLabel: t('fieldAuthType'),
+                        disabled: uiBusy,
+                        onChange: value => patch({
+                          authType: value,
+                          ...(value === 'password' ? { keyPath: '', alias: '' } : value === 'privateKey' ? { authRef: '', alias: '' } : { authRef: '', keyPath: '' }),
+                        }),
+                      })
+                    },
+                  },
+                  {
+                    key: 'credential',
+                    label: t('fieldCredential'),
+                    renderCell: (row, setValue, patch, rowIndex) => {
+                      const type = accessAuthTypeOf(row)
+                      if (type === 'privateKey') {
+                        const keyPath = typeof row?.keyPath === 'string' ? row.keyPath.trim() : ''
+                        const info = keyPath.length > 0 ? state?.keyStatus?.[keyPath] : undefined
+                        const invalid = keyPath.length > 0 && info !== undefined && info.ok !== true
+                        return h('div', { className: 'mc-input-action-wrap' }, [
+                          h(TextInput, {
+                            key: 'input',
+                            value: row?.keyPath ?? '',
+                            placeholder: t('fieldKeyPathPh'),
+                            ariaLabel: t('fieldKeyPath'),
+                            invalid,
+                            disabled: uiBusy,
+                            onChange: value => patch({ keyPath: value }),
+                          }),
+                          h('button', {
+                            key: 'action',
+                            type: 'button',
+                            className: 'mc-input-inline-btn',
+                            disabled: uiBusy,
+                            onClick: () => {
+                              if (typeof onPickKeyPath === 'function') onPickKeyPath(rowIndex)
+                            },
+                            children: keyPath.length > 0 && info?.ok === true ? t('credentialUpdateShort') : t('credentialSetShort'),
+                          }),
+                        ])
+                      }
+                      if (type === 'alias') {
+                        return h(TextInput, {
+                          value: row?.alias ?? '',
+                          placeholder: t('fieldAlias'),
+                          ariaLabel: t('fieldAlias'),
+                          disabled: uiBusy,
+                          onChange: value => patch({ alias: value }),
+                        })
+                      }
                       const ref = typeof row?.authRef === 'string' ? row.authRef.trim() : ''
                       const configured = ref.length > 0 && state?.authStatus?.[ref]?.configured === true
                       return h(CredentialRefInput, {
@@ -1488,7 +1679,7 @@ window.__ModuleLoader__.load({
                         disabled: uiBusy,
                         actionLabel: configured ? t('credentialUpdateShort') : t('credentialSetShort'),
                         onAction: () => onStartCredential(ref),
-                        onChange: setValue,
+                        onChange: value => patch({ authRef: value }),
                       })
                     },
                   },
@@ -1738,7 +1929,9 @@ window.__ModuleLoader__.load({
         seen.add(ref)
         refs.push(ref)
       }
-      for (const row of Array.isArray(machine.access) ? machine.access : []) add(row?.authRef)
+      for (const row of Array.isArray(machine.access) ? machine.access : []) {
+        if (accessAuthTypeOf(row) === 'password') add(row?.authRef)
+      }
       for (const service of Array.isArray(machine.services) ? machine.services : []) {
         if (String(service?.authMode ?? '') === 'own') add(service?.authRef)
       }
@@ -1937,7 +2130,6 @@ window.__ModuleLoader__.load({
       const title = form.mode === 'update' ? t('remoteUpdateTitle') : t('remoteInitTitle')
       const authOptions = [
         { value: 'keyFile', label: t('remoteAuthKeyFile') },
-        { value: 'privateKey', label: t('remoteAuthPrivateKey') },
         { value: 'agent', label: t('remoteAuthAgent') },
         { value: 'password', label: t('remoteAuthPassword') },
       ]
@@ -2016,18 +2208,6 @@ window.__ModuleLoader__.load({
                       ariaLabel: t('remotePassword'),
                       disabled: busy,
                       onChange: value => set('secret', value),
-                    }))
-                : null,
-              form.authType === 'privateKey'
-                ? h(Field, { key: 'privateKey', label: t('remotePrivateKey'), hint: t('remoteKeyHint'), wide: true },
-                    h(TextArea, {
-                      value: form.privateKey,
-                      rows: 6,
-                      mono: true,
-                      placeholder: t('remotePrivateKey'),
-                      ariaLabel: t('remotePrivateKey'),
-                      disabled: busy,
-                      onChange: value => set('privateKey', value),
                     }))
                 : null,
               form.authType === 'agent'
@@ -2286,6 +2466,13 @@ window.__ModuleLoader__.load({
       .mc-missing-ref-line { display: flex; align-items: center; gap: 8px; }
       .mc-missing-warn { color: var(--dsw-alias-state-error-primary); }
       .mc-missing-ref { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--mc-font-small); color: var(--dsw-alias-state-error-primary); }
+      .mc-key-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 12px; }
+      .mc-key-option { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; text-align: left; cursor: pointer; }
+      .mc-key-option:hover:not(:disabled) { border-color: var(--dsw-alias-brand-primary); }
+      .mc-key-option-path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--mc-font-small); overflow-wrap: anywhere; }
+      .mc-key-option-note { flex: none; font-size: var(--mc-font-tiny); color: var(--dsw-alias-label-secondary); }
+      .mc-key-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .mc-key-custom .mc-input { flex: 1 1 200px; min-width: 160px; }
       .mc-missing-edit { display: flex; gap: 8px; align-items: center; }
       .mc-missing-edit .mc-input { flex: 1; min-width: 0; }
       .mc-import-modal { width: min(760px, 100%); }
@@ -3046,14 +3233,22 @@ window.__ModuleLoader__.load({
       const [importBusy, setImportBusy] = React.useState(false)
       const [importDoc, setImportDoc] = React.useState(null)
       const [importMode, setImportMode] = React.useState('merge')
-      const [keepCredentialRefs, setKeepCredentialRefs] = React.useState(false)
+      const [keepCredentialRefs, setKeepCredentialRefs] = React.useState(true)
       const [importError, setImportError] = React.useState(null)
       const [missingDialog, setMissingDialog] = React.useState(null)
+      const [keyPicker, setKeyPicker] = React.useState(null)
+      const [keyStatusExtra, setKeyStatusExtra] = React.useState({})
+      const effectiveKeyStatus = {
+        ...(state?.keyStatus !== null && typeof state?.keyStatus === 'object' ? state.keyStatus : {}),
+        ...keyStatusExtra,
+      }
 
       const loadMachine = React.useCallback(machine => {
         setCredentialTarget(null)
         setCredentialSecret('')
         setCredentialConfirm(null)
+        setKeyPicker(null)
+        setKeyStatusExtra({})
         setDirty(false)
         if (machine === null || machine === undefined) {
           setDraft(null)
@@ -3102,7 +3297,7 @@ window.__ModuleLoader__.load({
             cancelled || dirty === true || busy === true || detecting === true || starting !== null
             || loading === true || credentialTarget !== null || credentialBusy === true
             || credentialConfirm !== null || confirmDelete === true || serviceContext !== null
-            || remoteForm !== null || importDoc !== null || missingDialog !== null
+            || remoteForm !== null || importDoc !== null || missingDialog !== null || keyPicker !== null
           ) return
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
           try {
@@ -3120,7 +3315,7 @@ window.__ModuleLoader__.load({
           clearInterval(timer)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [view, dirty, isNew, busy, detecting, starting, loading, credentialTarget, credentialBusy, credentialConfirm, confirmDelete, selectedId, serviceContext, remoteForm, importDoc, missingDialog])
+      }, [view, dirty, isNew, busy, detecting, starting, loading, credentialTarget, credentialBusy, credentialConfirm, confirmDelete, selectedId, serviceContext, remoteForm, importDoc, missingDialog, keyPicker])
 
       const confirmDiscard = () => dirty !== true || window.confirm(t('discardConfirm'))
 
@@ -3215,13 +3410,15 @@ window.__ModuleLoader__.load({
           ?? accesses.find(row => typeof row?.authRef === 'string' && row.authRef.trim().length > 0 || typeof row?.alias === 'string' && row.alias.trim().length > 0)
           ?? accesses[0]
         const alias = typeof sshRow?.alias === 'string' ? sshRow.alias.trim() : ''
+        const keyPath = typeof sshRow?.keyPath === 'string' ? sshRow.keyPath.trim() : ''
+        const keyMatch = /^~[\\/]\.ssh[\\/]([^\\/]+)$/u.exec(keyPath)
         return {
           method: 'ssh',
           host,
           port: typeof sshRow?.port === 'string' && sshRow.port.trim().length > 0 ? sshRow.port.trim() : '22',
           user: typeof sshRow?.user === 'string' ? sshRow.user.trim() : '',
           authType: 'keyFile',
-          keyName: '',
+          keyName: keyMatch === null ? '' : keyMatch[1],
           keys: [],
           secret: '',
           privateKey: '',
@@ -3241,14 +3438,15 @@ window.__ModuleLoader__.load({
       const openRemoteForm = async (mode, machineId, targetName, prefillSource, error) => {
         const keys = await fetchLocalSshKeys()
         const prefill = makeRemotePrefill(prefillSource)
-        const authType = keys.length > 0 ? 'keyFile' : (prefill.alias.length > 0 ? 'agent' : 'privateKey')
+        const authType = keys.length > 0 ? 'keyFile' : (prefill.alias.length > 0 ? 'agent' : 'password')
+        const matchedKey = keys.find(key => key.name === prefill.keyName)
         setRemoteForm({
           mode,
           machineId,
           targetName,
           ...prefill,
           authType,
-          keyName: keys.length > 0 ? keys[0].name : '',
+          keyName: matchedKey !== undefined ? matchedKey.name : (keys.length > 0 ? keys[0].name : ''),
           keys,
           error,
         })
@@ -3314,8 +3512,16 @@ window.__ModuleLoader__.load({
             })
           }
           let reusable = sshRows.find(({ row }) => {
-            const ref = typeof row.authRef === 'string' ? row.authRef.trim() : ''
-            return ref.length > 0 && state?.authStatus?.[ref]?.configured === true
+            const type = accessAuthTypeOf(row)
+            if (type === 'privateKey') {
+              const keyPath = typeof row.keyPath === 'string' ? row.keyPath.trim() : ''
+              return keyPath.length > 0 && effectiveKeyStatus[keyPath]?.ok === true
+            }
+            if (type === 'password') {
+              const ref = typeof row.authRef === 'string' ? row.authRef.trim() : ''
+              return ref.length > 0 && state?.authStatus?.[ref]?.configured === true
+            }
+            return false
           })
           if (reusable === undefined) {
             reusable = sshRows.find(({ row }) => typeof row.alias === 'string' && row.alias.trim().length > 0)
@@ -3353,7 +3559,6 @@ window.__ModuleLoader__.load({
           ? (host.length === 0 && alias.length === 0)
           : host.length === 0
         const missingSecret = (remoteForm.authType === 'password' && remoteForm.secret.length === 0)
-          || (remoteForm.authType === 'privateKey' && remoteForm.privateKey.trim().length === 0)
           || (remoteForm.authType === 'keyFile' && (typeof remoteForm.keyName !== 'string' || remoteForm.keyName.length === 0))
         if (invalid || missingSecret) {
           setRemoteForm(prev => prev === null ? prev : { ...prev, error: t('remoteFormInvalid') })
@@ -3367,7 +3572,6 @@ window.__ModuleLoader__.load({
           authType: remoteForm.authType,
           alias,
           ...(remoteForm.authType === 'password' ? { secret: remoteForm.secret } : {}),
-          ...(remoteForm.authType === 'privateKey' ? { privateKey: remoteForm.privateKey } : {}),
           ...(remoteForm.authType === 'keyFile' ? { keyName: remoteForm.keyName } : {}),
         }
         startRemote({
@@ -3430,7 +3634,7 @@ window.__ModuleLoader__.load({
           const payload = await apiPost('/import/preview', { data })
           setImportDoc({ data, preview: payload.preview })
           setImportMode('merge')
-          setKeepCredentialRefs(false)
+          setKeepCredentialRefs(true)
           setImportError(null)
         } catch (cause) {
           setError(`${t('importFailed')}：${String(cause?.message ?? cause)}`)
@@ -3456,7 +3660,7 @@ window.__ModuleLoader__.load({
           setServiceConfirmDelete(false)
           setMissingDialog(null)
           setImportMode('merge')
-          setKeepCredentialRefs(false)
+          setKeepCredentialRefs(true)
           loadMachine(chooseMachine(response.state, null))
           const preserved = response.preservedLocal === true ? t('importPreservedLocal') : ''
           const backup = typeof response.backupDir === 'string' && response.backupDir.length > 0
@@ -3719,6 +3923,64 @@ window.__ModuleLoader__.load({
         setCredentialConfirm(null)
       }
 
+      const applyKeyPath = async (index, path, knownStatus) => {
+        const clean = typeof path === 'string' ? path.trim() : ''
+        if (clean.length === 0) return
+        let status = knownStatus
+        if (status === undefined || status === null) {
+          try {
+            const payload = await apiGet(`/local/key-status?path=${encodeURIComponent(clean)}`)
+            status = payload.status
+          } catch {
+            status = { ok: true }
+          }
+        }
+        if (status !== undefined && status !== null) setKeyStatusExtra(prev => ({ ...prev, [clean]: status }))
+        setDraft(prev => {
+          if (prev === null) return prev
+          const rows = Array.isArray(prev.access) ? prev.access : []
+          return {
+            ...prev,
+            access: rows.map((row, at) => at === index
+              ? { ...(row ?? {}), authType: 'privateKey', keyPath: clean, authRef: '', alias: '' }
+              : row),
+          }
+        })
+        setDirty(true)
+        setKeyPicker(null)
+        if (error !== null) setError(null)
+        if (notice !== null) setNotice(null)
+      }
+
+      const onOpenKeyPicker = async index => {
+        const row = Array.isArray(draft?.access) ? draft.access[index] : undefined
+        const current = typeof row?.keyPath === 'string' ? row.keyPath : ''
+        setKeyPicker({ index, current, keys: [], busy: false, error: null })
+        const keys = await fetchLocalSshKeys()
+        setKeyPicker(prev => prev === null ? prev : { ...prev, keys })
+      }
+
+      const onChooseKeyPath = path => {
+        if (keyPicker === null) return
+        applyKeyPath(keyPicker.index, path).catch(() => {})
+      }
+
+      const onBrowseKeyFile = async () => {
+        if (keyPicker === null || keyPicker.busy === true) return
+        const index = keyPicker.index
+        setKeyPicker(prev => prev === null ? prev : { ...prev, busy: true, error: null })
+        try {
+          const payload = await apiPost('/local/key-pick', {})
+          if (payload.cancelled === true) {
+            setKeyPicker(prev => prev === null ? prev : { ...prev, busy: false })
+            return
+          }
+          await applyKeyPath(index, payload.path, payload.status)
+        } catch (cause) {
+          setKeyPicker(prev => prev === null ? prev : { ...prev, busy: false, error: `${t('keyPickBrowseFailed')}：${String(cause?.message ?? cause)}` })
+        }
+      }
+
       const onSave = async () => {
         if (draft === null) return
         if (draft.name.trim().length === 0) {
@@ -3833,7 +4095,7 @@ window.__ModuleLoader__.load({
           draft,
           tagsText,
           t,
-          state,
+          state: state === null ? state : { ...state, keyStatus: effectiveKeyStatus },
           busy: busy === true || detecting === true,
           isNew,
           confirmDelete,
@@ -3859,6 +4121,7 @@ window.__ModuleLoader__.load({
           onCancelClearCredential,
           onOpenService: onOpenServiceFromMachine,
           onAddService: () => onAddService(),
+          onPickKeyPath: onOpenKeyPicker,
           onInitLocal,
           onUpdateLocal,
           onInitRemote: () => beginRemote('init'),
@@ -4101,6 +4364,16 @@ window.__ModuleLoader__.load({
           onSave: onSaveMissingCredential,
           onClose: () => setMissingDialog(null),
         }),
+        keyPicker === null ? null : h(KeyPickerModal, {
+          key: 'key-picker-modal',
+          t,
+          target: keyPicker,
+          busy: keyPicker.busy === true,
+          error: keyPicker.error,
+          onChoose: onChooseKeyPath,
+          onBrowse: onBrowseKeyFile,
+          onCancel: () => { if (keyPicker.busy !== true) setKeyPicker(null) },
+        }),
         importDoc === null ? null : h(ImportPreviewModal, {
           key: 'import-modal',
           doc: importDoc,
@@ -4231,7 +4504,7 @@ window.__ModuleLoader__.load({
       name: 'machine-context-client',
       inject: ['slots', 'locale'],
       apply,
-      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput },
+      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
     }
     return module
   },

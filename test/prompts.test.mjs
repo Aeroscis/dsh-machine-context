@@ -181,6 +181,8 @@ test('prompts are composed from reusable segments across local/remote and init/u
   assert.match(FIXED_REMOTE_INIT_FLOW, /remote_facts/u)
   assert.match(FIXED_REMOTE_INIT_FLOW, /save_remote_credential/u)
   assert.match(FIXED_REMOTE_INIT_FLOW, /discard_remote_credential/u)
+  assert.match(FIXED_REMOTE_INIT_FLOW, /keyPath/u)
+  assert.match(FIXED_REMOTE_INIT_FLOW, /privateKey/u)
   assert.match(FIXED_REMOTE_UPDATE_FLOW, /固定流程：以远程信息更新机器上下文/u)
   assert.match(FIXED_REMOTE_INIT_FLOW, /不要调用.*detect/u)
   const runtime = renderRemoteRuntimeSegment({
@@ -195,6 +197,19 @@ test('prompts are composed from reusable segments across local/remote and init/u
   assert.match(runtime, /p-123/u)
   assert.match(runtime, /SSH_BOX/u)
   assert.match(runtime, /remote_facts/u)
+  const keyRuntime = renderRemoteRuntimeSegment({
+    probeId: 'p-456',
+    targetLabel: 'winbox',
+    connectionLabel: '192.168.5.20:22，用户 Aeroscis',
+    authType: 'privateKey',
+    keyPath: '~/.ssh/id_ed25519',
+    credentialSource: 'keyFile',
+    canSaveCredential: false,
+    credentialReused: false,
+  })
+  assert.match(keyRuntime, /privateKey/u)
+  assert.match(keyRuntime, /~\/\.ssh\/id_ed25519/u)
+  assert.match(keyRuntime, /无需保存凭据/u)
 
   const dir = mkdtempSync(join(tmpdir(), 'mc-prompts-'))
   try {

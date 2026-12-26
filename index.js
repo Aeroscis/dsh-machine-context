@@ -29,6 +29,7 @@ import { loadInjectionSettings } from './lib/settings.js'
 import { createPromptInstructionsMessage } from './lib/session-flow.js'
 import { MachineContextStore, StoreError } from './lib/store.js'
 import { createMachineContextTool } from './lib/tool.js'
+import { inspectPrivateKeyPath } from './lib/remote.js'
 
 export const name = 'dsh-machine-context'
 export const version = JSON.parse(
@@ -119,6 +120,20 @@ export function apply(ctx) {
     return authStatus
   }
 
+  /** 汇总所有登录凭据行引用的私钥路径是否可用（只含状态，不含文件内容）。 */
+  function collectKeyStatus(machines) {
+    const keyStatus = {}
+    for (const machine of machines) {
+      for (const row of Array.isArray(machine.access) ? machine.access : []) {
+        const keyPath = typeof row?.keyPath === 'string' ? row.keyPath.trim() : ''
+        if (keyPath.length === 0 || Object.prototype.hasOwnProperty.call(keyStatus, keyPath)) continue
+        const status = inspectPrivateKeyPath(keyPath)
+        keyStatus[keyPath] = { exists: status.exists === true, ok: status.ok === true, ...(status.reason.length > 0 ? { reason: status.reason } : {}) }
+      }
+    }
+    return keyStatus
+  }
+
   async function buildState() {
     const snapshot = store.snapshot(getHostname())
     const credentials = ctx.get('credentials')
@@ -126,6 +141,7 @@ export function apply(ctx) {
       ...snapshot,
       credentialsAvailable: credentials !== undefined && typeof credentials.describe === 'function',
       authStatus: await collectAuthStatus(snapshot.machines),
+      keyStatus: collectKeyStatus(snapshot.machines),
     }
   }
 

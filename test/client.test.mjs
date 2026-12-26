@@ -88,6 +88,16 @@ test('client dictionaries cover both languages with the same keys', () => {
   assert.ok(Array.isArray(emptyService().custom))
   assert.equal(normalizeServiceDraft({ name: 'jellyfin' }).name, 'jellyfin')
   assert.ok(Array.isArray(normalizeServiceDraft({ name: 'jellyfin' }).custom))
+  const legacyAccess = normalizeDraft({
+    name: 'L',
+    access: [
+      { protocol: 'ssh', keyPath: '~/.ssh/id_ed25519' },
+      { protocol: 'ssh', authRef: 'SSH_L' },
+      { protocol: 'ssh', alias: 'l-alias' },
+    ],
+  })
+  assert.deepEqual(Array.from(legacyAccess.access.map(row => row.authType)), ['privateKey', 'password', 'alias'])
+  assert.equal(legacyAccess.access[0].keyPath, '~/.ssh/id_ed25519')
   const snapshot = { machines: [{ id: '1' }], currentMachineId: null }
   assert.equal(chooseMachine(snapshot).id, '1')
   assert.equal(chooseMachine({ machines: [], currentMachineId: null }), null)
@@ -125,7 +135,7 @@ test('settings view, machine panel and remote modal render without throwing in s
     if (name === 'react') return reactMock
     throw new Error(`unexpected require ${name}`)
   })
-  const { ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, zh } = moduleExports.__test
+  const { ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
   const t = key => zh[key] ?? key
   const settingsTree = SettingsView({ t, localeCode: 'zh', onBack: () => {} })
   assert.equal(settingsTree.props.className, 'mc-settings')
@@ -212,6 +222,19 @@ test('settings view, machine panel and remote modal render without throwing in s
   })
   assert.ok(credTree)
   assert.ok(CredentialRefInput({ value: 'SSH_Z', onChange: () => {}, actionLabel: '设置', onAction: () => {} }))
+  assert.equal(accessAuthTypeOf({ keyPath: '~/.ssh/id_ed25519' }), 'privateKey')
+  assert.equal(accessAuthTypeOf({ authRef: 'SSH_Z' }), 'password')
+  assert.equal(accessAuthTypeOf({ alias: 'box' }), 'alias')
+  const keyTree = KeyPickerModal({
+    t,
+    target: { current: '~/.ssh/id_ed25519', keys: [{ name: 'id_ed25519', path: '~/.ssh/id_ed25519', encrypted: false }] },
+    busy: false,
+    error: null,
+    onChoose: () => {},
+    onBrowse: () => {},
+    onCancel: () => {},
+  })
+  assert.ok(keyTree)
 
   const flattenNodes = value => {
     if (value === null || typeof value !== 'object') return []
@@ -261,4 +284,33 @@ test('settings view, machine panel and remote modal render without throwing in s
   })
   assert.ok(hasIconNamed(findButton(newMachineTree, 'save'), 'save'))
   assert.ok(hasIconNamed(findButton(newMachineTree, 'cancel'), 'cancel'))
+  const accessDraft = {
+    ...moduleExports.__test.emptyMachine(),
+    name: 'W',
+    access: [
+      { protocol: 'ssh', port: '22', user: 'u', authType: 'privateKey', keyPath: '~/.ssh/missing', alias: '', authRef: '' },
+      { protocol: 'ssh', port: '22', user: 'u', authType: 'password', keyPath: '', alias: '', authRef: 'REF' },
+    ],
+  }
+  const accessTree = MachineEditor({
+    draft: accessDraft,
+    tagsText: '',
+    t,
+    state: { authStatus: {}, keyStatus: { '~/.ssh/missing': { ok: false, exists: false, reason: 'missing' } }, currentHostname: 'box' },
+    busy: false,
+    isNew: false,
+    confirmDelete: false,
+  })
+  const walkTree = node => {
+    if (node === null || typeof node !== 'object') return []
+    return [node, ...kidsOf(node).flatMap(walkTree)]
+  }
+  const accessList = walkTree(accessTree).find(node => Array.isArray(node?.props?.columns) && node.props.columns.some(column => column.key === 'authType'))
+  assert.ok(accessList)
+  const credentialColumn = accessList.props.columns.find(column => column.key === 'credential')
+  assert.ok(credentialColumn)
+  const credentialCell = credentialColumn.renderCell(accessDraft.access[0], () => {}, () => {}, 0)
+  const keyInputNode = walkTree(credentialCell).find(node => node?.props?.ariaLabel === t('fieldKeyPath'))
+  assert.ok(keyInputNode)
+  assert.equal(keyInputNode.props.invalid, true)
 })

@@ -246,6 +246,28 @@ test('services upgrade to child entities with builtin fields, custom fields and 
   })
 })
 
+test('access rows keep authType and keyPath, drop empty rows, and reject invalid authType', () => {
+  const machine = normalizeMachine({
+    name: 'win',
+    hostname: 'winbox',
+    access: [
+      { protocol: 'ssh', port: '22', user: 'Aeroscis', authType: 'privateKey', keyPath: '~/.ssh/id_ed25519' },
+      { protocol: 'ssh', port: '22', user: 'dev', authType: 'password', authRef: 'SSH_WIN' },
+      { protocol: 'ssh', port: '22', user: 'dev', authType: 'alias', alias: 'win-alias' },
+      { protocol: '', port: '', user: '', authType: 'password', keyPath: '', alias: '', authRef: '' },
+    ],
+  })
+  assert.equal(machine.access.length, 3)
+  assert.deepEqual(machine.access[0], { protocol: 'ssh', port: '22', user: 'Aeroscis', authType: 'privateKey', keyPath: '~/.ssh/id_ed25519', alias: '', authRef: '' })
+  assert.equal(machine.access[1].authType, 'password')
+  assert.equal(machine.access[2].authType, 'alias')
+  assert.equal(machine.access[2].alias, 'win-alias')
+  assert.throws(
+    () => normalizeMachine({ name: 'bad', access: [{ protocol: 'ssh', authType: 'magic' }] }),
+    error => error instanceof StoreError && error.code === 'invalid-input' && /认证方式/u.test(error.message),
+  )
+})
+
 test('upsertService adds and updates one service without touching others; removeService deletes', () => {
   withStore((store) => {
     const machine = store.upsert(sampleMachine({

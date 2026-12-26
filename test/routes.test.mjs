@@ -441,7 +441,7 @@ test('remote update reuses existing SSH access credential without asking and mar
       locale: 'zh',
       machineId: machine.id,
     })
-    assert.equal(response.body.ok, true)
+    assert.equal(response.body.ok, true, JSON.stringify(response.body))
     assert.equal(remoteConnections.length, 1)
     assert.equal(remoteConnections[0].host, '192.168.1.10')
     assert.equal(remoteConnections[0].authType, 'password')
@@ -470,7 +470,7 @@ test('remote update reuses existing SSH access credential without asking and mar
 
 
 test('remote ssh-keys route lists ~/.ssh keys and keyFile connection reads the selected key', async () => {
-  const { dir, sshDir, byPath, remoteConnections, pendingProbes } = setup()
+  const { dir, sshDir, byPath, remoteConnections, pendingProbes, pendingPrompts } = setup()
   try {
     writeFileSync(join(sshDir, 'id_ed25519'), '-----BEGIN OPENSSH PRIVATE KEY-----\nKEYDATA\n-----END OPENSSH PRIVATE KEY-----\n')
     let response = await call(byPath('/remote/ssh-keys'), 'GET')
@@ -487,8 +487,67 @@ test('remote ssh-keys route lists ~/.ssh keys and keyFile connection reads the s
     assert.equal(remoteConnections.at(-1).authType, 'privateKey')
     assert.match(remoteConnections.at(-1).secret, /KEYDATA/u)
     const entry = pendingProbes.get(response.body.probeId)
-    assert.equal(entry.canSaveCredential, true)
-    assert.match(entry.secret, /KEYDATA/u)
+    assert.equal(entry.canSaveCredential, false)
+    assert.equal(entry.secret, undefined)
+    assert.equal(entry.credentialSource, 'keyFile')
+    assert.equal(entry.meta.connection.authType, 'privateKey')
+    assert.equal(entry.meta.connection.keyPath, '~/.ssh/id_ed25519')
+    const pending = pendingPrompts.get('session-test-1')
+    assert.match(pending.instructions, /~\/\.ssh\/id_ed25519/u)
+    assert.match(pending.instructions, /privateKey/u)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('remote update reuses an access row private-key path and key-status route reports validity', async () => {
+  const { dir, sshDir, store, byPath, remoteConnections, pendingProbes, pendingPrompts } = setup()
+  try {
+    writeFileSync(join(sshDir, 'id_ed25519'), '-----BEGIN OPENSSH PRIVATE KEY-----\nKEYDATA\n-----END OPENSSH PRIVATE KEY-----\n')
+    writeFileSync(join(sshDir, 'notakey'), 'hello\n')
+    const status = async path => {
+      const route = byPath('/local/key-status')
+      const res = fakeResponse()
+      const req = fakeRequest('GET')
+      req.url = `/dsh-machine-context/api/local/key-status?path=${encodeURIComponent(path)}`
+      await route.handle(req, res)
+      return JSON.parse(res.body)
+    }
+    assert.equal((await status('~/.ssh/id_ed25519')).status.ok, true)
+    assert.equal((await status('~/.ssh/missing')).status.exists, false)
+    assert.equal((await status('~/.ssh/notakey')).status.reason, 'not-private-key')
+
+    const machine = store.upsert({
+      name: 'winbox',
+      hostname: 'winbox.local',
+      addresses: [{ type: 'lan', value: '192.168.1.11' }],
+      access: [{ protocol: 'ssh', port: '22', user: 'admin', authType: 'privateKey', keyPath: '~/.ssh/id_ed25519', alias: '', authRef: '' }],
+    })
+    const response = await call(byPath('/remote/start'), 'POST', {
+      mode: 'update',
+      locale: 'zh',
+      machineId: machine.id,
+    })
+    assert.equal(response.body.ok, true, JSON.stringify(response.body))
+    assert.equal(remoteConnections.at(-1).host, '192.168.1.11')
+    assert.equal(remoteConnections.at(-1).authType, 'privateKey')
+    assert.match(remoteConnections.at(-1).secret, /KEYDATA/u)
+    const entry = pendingProbes.get(response.body.probeId)
+    assert.equal(entry.credentialReused, true)
+    assert.equal(entry.canSaveCredential, false)
+    assert.equal(entry.secret, undefined)
+    const pending = pendingPrompts.get('session-test-1')
+    assert.match(pending.instructions, /~\/\.ssh\/id_ed25519/u)
+    assert.match(pending.instructions, /复用已有登录方式/u)
+
+    const broken = store.upsert({
+      name: 'brokenbox',
+      hostname: 'brokenbox.local',
+      access: [{ protocol: 'ssh', port: '22', user: 'admin', authType: 'privateKey', keyPath: '~/.ssh/missing', alias: '', authRef: '' }],
+    })
+    const missing = await call(byPath('/remote/start'), 'POST', { mode: 'update', locale: 'zh', machineId: broken.id })
+    assert.equal(missing.body.ok, false)
+    assert.match(missing.body.message, /找不到私钥文件/u)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -46,7 +46,14 @@ function sampleExport() {
 test('export includes machines and plugin settings but only credential refs', () => {
   const { dir, store, fieldStore } = makeEnv()
   try {
-    store.upsert({ name: 'A', hostname: 'host-a', access: [{ protocol: 'ssh', port: '22', user: 'dev', alias: 'z', authRef: 'SSH_Z' }] })
+    store.upsert({
+      name: 'A',
+      hostname: 'host-a',
+      access: [
+        { protocol: 'ssh', port: '22', user: 'dev', alias: 'z', authRef: 'SSH_Z' },
+        { protocol: 'ssh', port: '22', user: 'dev', authType: 'privateKey', keyPath: '~/.ssh/id_ed25519' },
+      ],
+    })
     fieldStore.write([{ key: 'battery', label: '电池', collect: 'async function collect() { return "1" }' }])
     savePromptOverride(dir, 'zh', '# 本地策略')
     saveAiConfig(dir, { provider: 'p', model: 'm' })
@@ -59,6 +66,9 @@ test('export includes machines and plugin settings but only credential refs', ()
     assert.equal(exported.machines.length, 1)
     assert.equal(exported.machines[0].access[0].authRef, 'SSH_Z')
     assert.equal('secret' in exported.machines[0].access[0], false)
+    assert.equal(exported.machines[0].access[1].authType, 'privateKey')
+    assert.equal(exported.machines[0].access[1].keyPath, '~/.ssh/id_ed25519')
+    assert.equal('privateKey' in exported.machines[0].access[1], false)
     assert.equal(exported.settings.customFields[0].key, 'battery')
     assert.deepEqual(exported.settings.promptOverrides, { zh: '# 本地策略' })
     assert.deepEqual(exported.settings.aiConfig, { provider: 'p', model: 'm' })
@@ -179,6 +189,43 @@ test('import rejects invalid envelopes and name conflicts', () => {
     assert.throws(() => applyImport({
       raw, store, fieldStore, dataDir: dir, hostname: 'host-b', options: { mode: 'merge' },
     }), error => error instanceof StoreError && error.code === 'conflict')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('import keeps credential refs, aliases and private-key paths by default; explicit false clears them', () => {
+  const { dir, store, fieldStore } = makeEnv()
+  try {
+    const raw = {
+      format: 'dsh-machine-context',
+      formatVersion: 1,
+      exportedAt: '2026-12-26T00:00:00.000Z',
+      exportedFrom: { hostname: 'src' },
+      machines: [{
+        name: 'W',
+        hostname: 'winbox',
+        access: [
+          { protocol: 'ssh', port: '22', user: 'Aeroscis', authType: 'privateKey', keyPath: '~/.ssh/id_ed25519', alias: '', authRef: '' },
+          { protocol: 'ssh', port: '22', user: 'dev', authType: 'password', keyPath: '', alias: 'al', authRef: 'REF_W' },
+        ],
+      }],
+    }
+    applyImport({ raw, store, fieldStore, dataDir: dir, hostname: 'other', options: { mode: 'merge' } })
+    let w = store.read().machines.find(machine => machine.name === 'W')
+    assert.equal(w.access[0].authType, 'privateKey')
+    assert.equal(w.access[0].keyPath, '~/.ssh/id_ed25519')
+    assert.equal(w.access[1].authType, 'password')
+    assert.equal(w.access[1].alias, 'al')
+    assert.equal(w.access[1].authRef, 'REF_W')
+
+    applyImport({ raw, store, fieldStore, dataDir: dir, hostname: 'other', options: { mode: 'overwrite', keepCredentialRefs: false } })
+    w = store.read().machines.find(machine => machine.name === 'W')
+    assert.equal(w.access[0].authType, 'privateKey')
+    assert.equal(w.access[0].keyPath, '')
+    assert.equal(w.access[1].authType, 'password')
+    assert.equal(w.access[1].alias, '')
+    assert.equal(w.access[1].authRef, '')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
