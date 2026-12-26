@@ -103,6 +103,34 @@ test('previewImport detects local match, credential refs, settings and merge can
   }
 })
 
+test('previewImport reports private-key paths with local validity', async () => {
+  const { dir, store } = makeEnv()
+  try {
+    const raw = sampleExport()
+    raw.machines = [{
+      name: 'K',
+      hostname: 'host-k',
+      access: [
+        { protocol: 'ssh', port: '22', user: 'k', authType: 'privateKey', keyPath: '~/.ssh/id_ed25519' },
+        { protocol: 'ssh', port: '22', user: 'k2', authType: 'privateKey', keyPath: '/nope/id_rsa' },
+      ],
+    }]
+    const preview = await previewImport({
+      raw,
+      store,
+      hostname: 'other',
+      describeKeyPath: async path => ({ ok: path === '~/.ssh/id_ed25519' }),
+    })
+    assert.equal(preview.keyPathsAvailable, true)
+    assert.deepEqual(preview.keyPaths.map(item => [item.path, item.valid]), [
+      ['~/.ssh/id_ed25519', true],
+      ['/nope/id_rsa', false],
+    ])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('overwrite import clears host-local credentials by default, preserves missing local record and imports settings', () => {
   const { dir, store, fieldStore } = makeEnv()
   try {

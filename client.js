@@ -46,7 +46,10 @@ window.__ModuleLoader__.load({
       remotePassword: 'SSH 密码',
       remotePrivateKey: 'SSH 私钥内容（PEM / OpenSSH 格式）',
       remoteKeySelect: '选择本机私钥',
-      remoteNoLocalKeys: '~/.ssh 下没有找到可用的私钥，请改用密码或 SSH Agent / 别名，或把私钥放到 ~/.ssh。',
+      remoteNoLocalKeys: '~/.ssh 下没有找到可用的私钥，可在下方填写自定义路径或选择文件，或改用密码 / SSH Agent。',
+      remoteKeyCustom: '自定义私钥路径（可选，填了优先于上面所选）',
+      remoteKeyChooseFile: '选择文件…',
+      remoteKeyEncryptedHint: '该私钥带口令；远程采集无法输入口令（非交互），请改用 SSH Agent / 别名，或换用无口令私钥。',
       remoteKeyEncryptedSuffix: '（带口令）',
       remoteKeyHint: '这里填本机持有的 SSH 私钥，对应的公钥需要已经放进远程机器的 ~/.ssh/authorized_keys；也可以用本机 ssh-agent 或 ~/.ssh/config 别名。',
       remoteAlias: 'SSH 别名（~/.ssh/config）',
@@ -93,17 +96,26 @@ window.__ModuleLoader__.load({
       importNoCredentials: '文件里没有凭据引用',
       importCredConfigured: '本机已配置',
       importCredMissing: '本机未配置',
+      importKeyPaths: '私钥路径检查（{count} 个）',
+      importNoKeyPaths: '文件里没有私钥路径',
+      importKeyPathValid: '本机可用',
+      importKeyPathInvalid: '本机不可用',
+      importKeyPathUnknown: '未检查',
       importConfirm: '确认导入',
       importImporting: '正在导入…',
       importSuccess: '已导入，当前共 {count} 条机器记录',
       importPreservedLocal: '；文件没有本机记录，已保留本机原记录',
       importBackup: '原数据已备份到 {path}',
-      missingCredTitle: '凭据引用未配置',
+      missingCredTitle: '登录凭据待处理',
       missingCredHint: '机器「{name}」引用了以下在本机 DSH 凭据服务中不存在的凭据引用。设置后对应功能才能使用：',
       missingCredUnavailable: '当前 profile 没有可用的凭据服务，无法在这里设置凭据。',
       missingCredSave: '保存凭据',
       missingCredLater: '稍后处理',
       missingCredFab: '⚠ {count} 个凭据引用未配置',
+      missingKeyPathFab: '⚠ {count} 个私钥路径无效',
+      missingCredFabAll: '⚠ {count} 项登录凭据待处理',
+      missingKeyHint: '机器「{name}」引用的这些私钥路径在本机不可用，请点「选择」重新选择私钥文件：',
+      missingKeyPick: '选择',
       missingCredSaved: '凭据已保存',
       settingsOpen: '设置',
       settingsBack: '返回机器列表',
@@ -365,6 +377,7 @@ window.__ModuleLoader__.load({
       landropPickMachinesTitle: '局域网共享 · 选择要发送的机器',
       landropPickDevicesTitle: '局域网共享 · 选择接收设备',
       landropNext: '下一步',
+      landropNextWithCount: '下一步（已选 {count} 台）',
       landropBack: '上一步',
       landropSelectedSummary: '将发送 {count} 台机器：{names}',
       landropReceiveTitle: '本机接收',
@@ -382,9 +395,14 @@ window.__ModuleLoader__.load({
       landropUnblock: '取消拉黑',
       landropDevicesTitle: '附近的 DSH 设备',
       landropScanning: '正在搜索局域网设备…',
+      landropScanningShort: '搜索中…',
       landropRescan: '重新搜索',
       landropNoDevices: '没有发现设备：请确认对方 DSH 已开启本机接收、在同一局域网，且防火墙允许 UDP 53539。',
       landropDevicesHint: '勾选要发送到的设备（可多选）。',
+      landropManualLabel: '手动查找设备',
+      landropManualPh: '192.168.5.20 或 IP:端口',
+      landropManualGo: '查找',
+      landropManualInvalid: '请输入正确的设备地址',
       landropDeviceMeta: '{name} · {hostname} · {address} · 指纹 {fp}',
       landropMachinesTitle: '要发送的机器',
       landropSelectAll: '全选',
@@ -395,6 +413,11 @@ window.__ModuleLoader__.load({
       landropNeedMachines: '请至少选择一台要发送的机器',
       landropSendFailed: '发送失败',
       landropJobTitle: '发送结果',
+      landropRecentTitle: '最近接收',
+      landropRecentNone: '暂无接收记录',
+      landropRecentItem: '{time} · 来自 {name} · {count} 条 · {kind}',
+      landropKindAuto: '自动',
+      landropKindManual: '手动',
       landropStatusPending: '等待发送',
       landropStatusWaiting: '等待对方确认…',
       landropStatusAccepted: '已接收',
@@ -450,7 +473,10 @@ window.__ModuleLoader__.load({
       remotePassword: 'SSH password',
       remotePrivateKey: 'SSH private key content (PEM / OpenSSH)',
       remoteKeySelect: 'Choose a local private key',
-      remoteNoLocalKeys: 'No usable private keys found under ~/.ssh; use a password or the SSH agent / alias, or put the key under ~/.ssh.',
+      remoteNoLocalKeys: 'No usable private keys found under ~/.ssh; enter a custom path or choose a file below, or use a password / SSH agent.',
+      remoteKeyCustom: 'Custom private-key path (optional; takes precedence)',
+      remoteKeyChooseFile: 'Choose file…',
+      remoteKeyEncryptedHint: 'This key is passphrase-protected; non-interactive remote collection cannot ask for the passphrase. Use SSH agent / alias or an unencrypted key.',
       remoteKeyEncryptedSuffix: ' (passphrase-protected)',
       remoteKeyHint: 'Enter the SSH private key held on this machine; its matching public key must already be in the remote ~/.ssh/authorized_keys. You can also use the local ssh-agent or a ~/.ssh/config alias.',
       remoteAlias: 'SSH alias (~/.ssh/config)',
@@ -497,17 +523,26 @@ window.__ModuleLoader__.load({
       importNoCredentials: 'No credential refs in this file',
       importCredConfigured: 'configured locally',
       importCredMissing: 'not configured locally',
+      importKeyPaths: 'Private-key path check ({count})',
+      importNoKeyPaths: 'No private-key paths in this file',
+      importKeyPathValid: 'available locally',
+      importKeyPathInvalid: 'invalid locally',
+      importKeyPathUnknown: 'not checked',
       importConfirm: 'Confirm import',
       importImporting: 'Importing…',
       importSuccess: 'Imported; {count} machine records now',
       importPreservedLocal: '; the file had no local record, so the existing local record was preserved',
       importBackup: 'Original data backed up to {path}',
-      missingCredTitle: 'Credential reference not configured',
+      missingCredTitle: 'Credential items need attention',
       missingCredHint: 'Machine “{name}” references these credential refs that do not exist in this machine’s DSH credential service. Configure them before using the related features:',
       missingCredUnavailable: 'This profile has no credential service, so credentials cannot be set here.',
       missingCredSave: 'Save credential',
       missingCredLater: 'Later',
       missingCredFab: '⚠ {count} credential refs not configured',
+      missingKeyPathFab: '⚠ {count} invalid private-key paths',
+      missingCredFabAll: '⚠ {count} credential items need attention',
+      missingKeyHint: 'These private-key paths referenced by “{name}” are not usable on this machine; click Choose to pick a private key:',
+      missingKeyPick: 'Choose',
       missingCredSaved: 'Credential saved',
       settingsOpen: 'Settings',
       settingsBack: 'Back to machines',
@@ -769,6 +804,7 @@ window.__ModuleLoader__.load({
       landropPickMachinesTitle: 'LAN share · Choose machines',
       landropPickDevicesTitle: 'LAN share · Choose devices',
       landropNext: 'Next',
+      landropNextWithCount: 'Next ({count} selected)',
       landropBack: 'Back',
       landropSelectedSummary: 'Sending {count} machines: {names}',
       landropReceiveTitle: 'Receive on this machine',
@@ -786,9 +822,14 @@ window.__ModuleLoader__.load({
       landropUnblock: 'Unblock',
       landropDevicesTitle: 'Nearby DSH devices',
       landropScanning: 'Searching LAN devices…',
+      landropScanningShort: 'Searching…',
       landropRescan: 'Search again',
       landropNoDevices: 'No devices found: make sure the other DSH has receiving enabled, is on the same LAN, and the firewall allows UDP 53539.',
       landropDevicesHint: 'Select one or more target devices.',
+      landropManualLabel: 'Manual lookup',
+      landropManualPh: '192.168.5.20 or IP:port',
+      landropManualGo: 'Look up',
+      landropManualInvalid: 'Enter a valid device address',
       landropDeviceMeta: '{name} · {hostname} · {address} · fingerprint {fp}',
       landropMachinesTitle: 'Machines to send',
       landropSelectAll: 'Select all',
@@ -799,6 +840,11 @@ window.__ModuleLoader__.load({
       landropNeedMachines: 'Select at least one machine to send',
       landropSendFailed: 'Send failed',
       landropJobTitle: 'Send results',
+      landropRecentTitle: 'Recent receives',
+      landropRecentNone: 'No recent receives',
+      landropRecentItem: '{time} · from {name} · {count} records · {kind}',
+      landropKindAuto: 'auto',
+      landropKindManual: 'manual',
       landropStatusPending: 'Queued',
       landropStatusWaiting: 'Waiting for confirmation…',
       landropStatusAccepted: 'Accepted',
@@ -971,6 +1017,22 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function cleanAccessRowForSave(row) {
+      const type = accessAuthTypeOf(row)
+      const cleaned = { ...(row !== null && typeof row === 'object' && !Array.isArray(row) ? row : {}), authType: type }
+      if (type === 'password') {
+        cleaned.keyPath = ''
+        cleaned.alias = ''
+      } else if (type === 'privateKey') {
+        cleaned.authRef = ''
+        cleaned.alias = ''
+      } else {
+        cleaned.authRef = ''
+        cleaned.keyPath = ''
+      }
+      return cleaned
+    }
+
     function chooseMachine(snapshot, preferId) {
       const machines = snapshot?.machines ?? []
       if (preferId !== undefined && preferId !== null) {
@@ -1074,7 +1136,7 @@ window.__ModuleLoader__.load({
 
     // ───────────────────────────── UI primitives ─────────────────────────────
 
-    function TextInput({ value, onChange, placeholder, ariaLabel, disabled, type, autoComplete, invalid }) {
+    function TextInput({ value, onChange, onBlur, placeholder, ariaLabel, disabled, type, autoComplete, invalid }) {
       return h('input', {
         className: `mc-input${invalid === true ? ' mc-input-invalid' : ''}`,
         type: type ?? 'text',
@@ -1084,6 +1146,7 @@ window.__ModuleLoader__.load({
         disabled: disabled === true,
         ...(autoComplete === undefined ? {} : { autoComplete }),
         onChange: event => onChange(event.target.value),
+        ...(typeof onBlur === 'function' ? { onBlur: () => onBlur() } : {}),
       })
     }
 
@@ -1184,6 +1247,12 @@ window.__ModuleLoader__.load({
           h('circle', { key: 'd1', cx: 4.5, cy: 5.8, r: 1.2, fill: 'currentColor', stroke: 'none' }),
           h('circle', { key: 'd2', cx: 15.5, cy: 5.8, r: 1.2, fill: 'currentColor', stroke: 'none' }),
           h('circle', { key: 'd3', cx: 5, cy: 15, r: 1.2, fill: 'currentColor', stroke: 'none' }),
+        ])
+      }
+      if (name === 'receive') {
+        return h('svg', common, [
+          h('path', { key: 'arrow', d: 'M10 3v9M6.5 8.5L10 12l3.5-3.5' }),
+          h('path', { key: 'tray', d: 'M4 13.5V16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2.5' }),
         ])
       }
       return null
@@ -1536,6 +1605,7 @@ window.__ModuleLoader__.load({
         onRequestClearCredential, onConfirmClearCredential, onCancelClearCredential,
         onOpenService, onAddService,
         onPickKeyPath,
+        onCheckKeyPath,
         onInitLocal, onUpdateLocal, onInitRemote, onUpdateRemote, starting, localActionsDisabled, updateDisabled, updateTitle, remoteUpdateDisabled,
       } = props
       const uiBusy = busy === true || credentialBusy === true
@@ -1777,10 +1847,7 @@ window.__ModuleLoader__.load({
                         ],
                         ariaLabel: t('fieldAuthType'),
                         disabled: uiBusy,
-                        onChange: value => patch({
-                          authType: value,
-                          ...(value === 'password' ? { keyPath: '', alias: '' } : value === 'privateKey' ? { authRef: '', alias: '' } : { authRef: '', keyPath: '' }),
-                        }),
+                        onChange: value => patch({ authType: value }),
                       })
                     },
                   },
@@ -1802,6 +1869,9 @@ window.__ModuleLoader__.load({
                             invalid,
                             disabled: uiBusy,
                             onChange: value => patch({ keyPath: value }),
+                            onBlur: () => {
+                              if (typeof onCheckKeyPath === 'function') onCheckKeyPath(row?.keyPath ?? '')
+                            },
                           }),
                           h('button', {
                             key: 'action',
@@ -2093,11 +2163,33 @@ window.__ModuleLoader__.load({
       return refs
     }
 
-    function MissingCredentialsDialog({ dialog, t, credentialsAvailable, onSave, onClose }) {
+    function missingKeyPathRows(machine, keyStatus) {
+      if (machine === null || machine === undefined || typeof machine !== 'object') return []
+      const rows = Array.isArray(machine.access) ? machine.access : []
+      const result = []
+      rows.forEach((row, index) => {
+        if (accessAuthTypeOf(row) !== 'privateKey') return
+        const keyPath = typeof row?.keyPath === 'string' ? row.keyPath.trim() : ''
+        if (keyPath.length === 0) return
+        const status = keyStatus?.[keyPath]
+        if (status === undefined || status.ok === true) return
+        if (result.some(item => item.path === keyPath)) return
+        result.push({ path: keyPath, rowIndex: index })
+      })
+      return result
+    }
+
+    function collectMissingKeyPaths(machine, keyStatus) {
+      return missingKeyPathRows(machine, keyStatus).map(item => item.path)
+    }
+
+    function MissingCredentialsDialog({ dialog, t, credentialsAvailable, onSave, onClose, onPickKeyPath }) {
       const [values, setValues] = React.useState({})
       const [busyRef, setBusyRef] = React.useState(null)
       const [error, setError] = React.useState(null)
       const unavailable = credentialsAvailable === false
+      const refs = Array.isArray(dialog.refs) ? dialog.refs : []
+      const keyPaths = Array.isArray(dialog.keyPaths) ? dialog.keyPaths : []
       const save = async ref => {
         const value = typeof values[ref] === 'string' ? values[ref] : ''
         if (value.trim().length === 0) return
@@ -2114,11 +2206,11 @@ window.__ModuleLoader__.load({
             h('h3', { key: 'title', children: t('missingCredTitle') }),
           ]),
           h('div', { key: 'body', className: 'mc-modal-body' }, [
-            h('div', { key: 'hint', className: 'mc-hint', children: t('missingCredHint', { name: dialog.machineName }) }),
-            unavailable
+            refs.length === 0 ? null : h('div', { key: 'hint', className: 'mc-hint', children: t('missingCredHint', { name: dialog.machineName }) }),
+            unavailable && refs.length > 0
               ? h('div', { key: 'unavailable', className: 'mc-status warn', children: t('missingCredUnavailable') })
               : null,
-            ...dialog.refs.map(ref => h('div', { key: ref, className: 'mc-missing-row' }, [
+            ...refs.map(ref => h('div', { key: ref, className: 'mc-missing-row' }, [
               h('div', { key: 'ref-line', className: 'mc-missing-ref-line' }, [
                 h('span', { key: 'icon', className: 'mc-missing-warn', children: '⚠' }),
                 h('code', { key: 'ref', className: 'mc-missing-ref', children: ref }),
@@ -2141,6 +2233,23 @@ window.__ModuleLoader__.load({
                   disabled: busyRef !== null || unavailable || (typeof values[ref] !== 'string' || values[ref].trim().length === 0),
                   onClick: () => save(ref),
                   children: t('missingCredSave'),
+                }),
+              ]),
+            ])),
+            keyPaths.length === 0 ? null : h('div', { key: 'key-hint', className: 'mc-hint', children: t('missingKeyHint', { name: dialog.machineName }) }),
+            ...keyPaths.map(item => h('div', { key: `key-${item.path}`, className: 'mc-missing-row' }, [
+              h('div', { key: 'ref-line', className: 'mc-missing-ref-line' }, [
+                h('span', { key: 'icon', className: 'mc-missing-warn', children: '⚠' }),
+                h('code', { key: 'path', className: 'mc-missing-ref', children: item.path }),
+              ]),
+              h('div', { key: 'edit-line', className: 'mc-missing-edit' }, [
+                h('button', {
+                  key: 'pick',
+                  type: 'button',
+                  className: 'mc-btn primary',
+                  disabled: busyRef !== null,
+                  onClick: () => { if (typeof onPickKeyPath === 'function') onPickKeyPath(item.rowIndex) },
+                  children: t('missingKeyPick'),
                 }),
               ]),
             ])),
@@ -2174,6 +2283,7 @@ window.__ModuleLoader__.load({
           ? t('importLocalMissing', { hostname: preview.localMatch?.hostname ?? '' })
           : t('importLocalMissingNoExisting', { hostname: preview.localMatch?.hostname ?? '' })
       const refs = Array.isArray(preview.credentialRefs) ? preview.credentialRefs : []
+      const keyPaths = Array.isArray(preview.keyPaths) ? preview.keyPaths : []
       const conflicts = Array.isArray(preview.nameConflicts) ? preview.nameConflicts : []
       const settings = preview.settings
       const aiText = settings?.aiConfig?.provider ? `${settings.aiConfig.provider} / ${settings.aiConfig.model}` : t('importSettingsAiNone')
@@ -2253,6 +2363,21 @@ window.__ModuleLoader__.load({
                 h('span', { key: 'badge', className: `mc-import-cred-badge ${item.configured ? 'ok' : 'miss'}`, children: item.configured ? t('importCredConfigured') : t('importCredMissing') }),
               ])) : []),
             ]),
+            h('div', { key: 'keypaths', className: 'mc-import-block' }, [
+              h('div', { key: 'label', className: 'mc-import-label', children: keyPaths.length > 0 ? t('importKeyPaths', { count: keyPaths.length }) : t('importNoKeyPaths') }),
+              ...(keyPaths.length > 0 ? keyPaths.map(item => h('div', { key: `path-${item.path}`, className: 'mc-import-cred-row' }, [
+                h('code', { key: 'path', className: 'mc-import-cred-ref', children: item.path }),
+                h('span', {
+                  key: 'badge',
+                  className: `mc-import-cred-badge ${item.valid === true ? 'ok' : 'miss'}`,
+                  children: item.valid === true
+                    ? t('importKeyPathValid')
+                    : item.valid === false
+                      ? t('importKeyPathInvalid')
+                      : t('importKeyPathUnknown'),
+                }),
+              ])) : []),
+            ]),
             h('div', { key: 'settings', className: 'mc-import-block' }, [
               h('div', { key: 'text', className: 'mc-hint', children: settings !== null && settings !== undefined
                 ? t('importSettings', {
@@ -2282,18 +2407,25 @@ window.__ModuleLoader__.load({
     }
 
     function LandropReceiveModal(props) {
-      const { t, onClose } = props
+      const { t, onClose, onSummaryChange } = props
       const [state, setState] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
       const [error, setError] = React.useState('')
       const mountedRef = React.useRef(true)
+      const syncSummary = next => {
+        if (typeof onSummaryChange === 'function' && next !== null && typeof next === 'object') onSummaryChange(next)
+      }
 
       React.useEffect(() => {
         mountedRef.current = true
         const refresh = async () => {
           try {
             const payload = await apiGet('/landrop/state')
-            if (mountedRef.current && payload?.state && typeof payload.state === 'object') setState(payload.state)
+            if (mountedRef.current && payload?.state && typeof payload.state === 'object') {
+              setState(payload.state)
+              setError('')
+              syncSummary(payload.state)
+            }
           } catch (cause) {
             if (mountedRef.current) setError(String(cause?.message ?? cause))
           }
@@ -2313,7 +2445,10 @@ window.__ModuleLoader__.load({
         setError('')
         try {
           const payload = await apiPost('/landrop/enabled', { enabled: state.enabled !== true })
-          if (mountedRef.current && payload?.state) setState(payload.state)
+          if (mountedRef.current && payload?.state) {
+            setState(payload.state)
+            syncSummary(payload.state)
+          }
         } catch (cause) {
           if (mountedRef.current) setError(String(cause?.message ?? cause))
         } finally {
@@ -2327,7 +2462,10 @@ window.__ModuleLoader__.load({
         setError('')
         try {
           const payload = await apiPost('/landrop/trust', { fingerprint, action })
-          if (mountedRef.current && payload?.state) setState(payload.state)
+          if (mountedRef.current && payload?.state) {
+            setState(payload.state)
+            syncSummary(payload.state)
+          }
         } catch (cause) {
           if (mountedRef.current) setError(`${t('landropActionFailed')}：${String(cause?.message ?? cause)}`)
         } finally {
@@ -2339,6 +2477,7 @@ window.__ModuleLoader__.load({
       const listening = state?.listening === true
       const trusted = Array.isArray(state?.trusted) ? state.trusted : []
       const blocked = Array.isArray(state?.blocked) ? state.blocked : []
+      const recent = Array.isArray(state?.recent) ? state.recent : []
 
       return h('div', { className: 'mc-modal-overlay' }, [
         h('div', { key: 'dialog', className: 'mc-modal mc-landrop-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('landropReceiveTitle') }, [
@@ -2397,6 +2536,22 @@ window.__ModuleLoader__.load({
                 }),
               ])),
             ]),
+            h('div', { key: 'recent', className: 'mc-landrop-section mc-landrop-inline-list' }, [
+              h('div', { key: 'label', className: 'mc-landrop-label', children: t('landropRecentTitle') }),
+              recent.length === 0
+                ? h('div', { key: 'none', className: 'mc-hint', children: t('landropRecentNone') })
+                : recent.map(entry => h('div', { key: entry.id, className: 'mc-landrop-inline-row', title: entry.backupDir || '' }, [
+                    h('span', {
+                      key: 'text',
+                      children: t('landropRecentItem', {
+                        time: entry.at ? new Date(entry.at).toLocaleString() : '',
+                        name: entry.senderName || '—',
+                        count: entry.machineCount ?? 0,
+                        kind: entry.kind === 'auto' ? t('landropKindAuto') : t('landropKindManual'),
+                      }),
+                    }),
+                  ])),
+            ]),
             error === '' ? null : h('div', { key: 'error', className: 'mc-status error', role: 'alert', children: error }),
           ]),
           h('div', { key: 'foot', className: 'mc-modal-foot' }, [
@@ -2422,10 +2577,13 @@ window.__ModuleLoader__.load({
       const [scanning, setScanning] = React.useState(false)
       const [scanError, setScanError] = React.useState('')
       const [selectedDevices, setSelectedDevices] = React.useState([])
-      const [selectedMachines, setSelectedMachines] = React.useState(() => machineList.map(machine => machine.id))
+      const [selectedMachines, setSelectedMachines] = React.useState([])
       const [sendError, setSendError] = React.useState('')
       const [busy, setBusy] = React.useState(false)
       const [loadError, setLoadError] = React.useState('')
+      const [dismissedJobId, setDismissedJobId] = React.useState('')
+      const [manualHost, setManualHost] = React.useState('')
+      const [manualBusy, setManualBusy] = React.useState(false)
       const mountedRef = React.useRef(true)
       const machineKey = machineList.map(machine => machine.id).join(',')
 
@@ -2437,8 +2595,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         setSelectedMachines(prev => {
           const ids = new Set(machineList.map(machine => machine.id))
-          const kept = prev.filter(id => ids.has(id))
-          return kept.length > 0 ? kept : machineList.map(machine => machine.id)
+          return prev.filter(id => ids.has(id))
         })
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [machineKey])
@@ -2471,6 +2628,36 @@ window.__ModuleLoader__.load({
           if (mountedRef.current) setScanning(false)
         }
       }
+      const lookupManual = async () => {
+        if (busy === true || manualBusy === true) return
+        const hostValue = manualHost.trim()
+        if (hostValue.length === 0) {
+          setScanError(t('landropManualInvalid'))
+          return
+        }
+        setManualBusy(true)
+        setScanError('')
+        try {
+          const payload = await apiPost('/landrop/scan', { host: hostValue })
+          if (!mountedRef.current) return
+          applyState(payload)
+          const list = Array.isArray(payload.devices) ? payload.devices : []
+          if (list.length === 0) {
+            setScanError(typeof payload.error === 'string' && payload.error.length > 0 ? payload.error : t('landropNoDevices'))
+          } else {
+            setDevices(prev => {
+              const map = new Map(prev.map(device => [device.deviceId, device]))
+              for (const device of list) map.set(device.deviceId, device)
+              return [...map.values()].sort((a, b) => a.name.localeCompare(b.name))
+            })
+            setManualHost('')
+          }
+        } catch (cause) {
+          if (mountedRef.current) setScanError(String(cause?.message ?? cause))
+        } finally {
+          if (mountedRef.current) setManualBusy(false)
+        }
+      }
 
       React.useEffect(() => {
         mountedRef.current = true
@@ -2500,6 +2687,7 @@ window.__ModuleLoader__.load({
       const goBack = () => {
         if (busy === true) return
         setSendError('')
+        setDismissedJobId(state?.job?.id ?? '')
         setStep('machines')
       }
       const send = async () => {
@@ -2539,6 +2727,7 @@ window.__ModuleLoader__.load({
       }
 
       const job = state?.job ?? null
+      const jobRunning = job?.status === 'running'
       const jobTargets = Array.isArray(job?.targets) ? job.targets : []
       const selectedMachineNames = machineList.filter(machine => selectedMachines.includes(machine.id)).map(machine => machine.name || t('noName'))
       const summaryNames = selectedMachineNames.length > 6
@@ -2595,10 +2784,29 @@ window.__ModuleLoader__.load({
             className: 'mc-btn',
             disabled: scanning === true || busy === true,
             onClick: () => { runScan().catch(() => {}) },
-            children: scanning === true ? t('landropScanning') : t('landropRescan'),
+            children: scanning === true ? t('landropScanningShort') : t('landropRescan'),
           }),
         ]),
         h('div', { key: 'hint', className: 'mc-hint', children: t('landropDevicesHint') }),
+        h('div', { key: 'manual-label', className: 'mc-import-label', children: t('landropManualLabel') }),
+        h('div', { key: 'manual', className: 'mc-landrop-manual' }, [
+          h(TextInput, {
+            key: 'input',
+            value: manualHost,
+            placeholder: t('landropManualPh'),
+            ariaLabel: t('landropManualLabel'),
+            disabled: busy === true || manualBusy === true || scanning === true,
+            onChange: setManualHost,
+          }),
+          h('button', {
+            key: 'go',
+            type: 'button',
+            className: 'mc-btn',
+            disabled: busy === true || manualBusy === true || scanning === true || manualHost.trim().length === 0,
+            onClick: () => { lookupManual().catch(() => {}) },
+            children: manualBusy === true ? t('landropScanningShort') : t('landropManualGo'),
+          }),
+        ]),
         scanError === '' ? null : h('div', { key: 'scan-error', className: 'mc-status warn', children: scanError }),
         devices.length === 0
           ? h('div', { key: 'empty', className: 'mc-hint', children: scanning === true ? t('landropScanning') : t('landropNoDevices') })
@@ -2624,11 +2832,14 @@ window.__ModuleLoader__.load({
             ]))),
       ])
 
-      const jobSection = job === null ? null : h('div', { key: 'job', className: 'mc-landrop-section' }, [
+      const jobSection = job === null || job.id === dismissedJobId ? null : h('div', { key: 'job', className: 'mc-landrop-section' }, [
         h('div', { key: 'label', className: 'mc-landrop-label', children: t('landropJobTitle') }),
-        h('div', { key: 'list', className: 'mc-landrop-inline-list' }, jobTargets.map(target => h('div', { key: target.deviceId, className: 'mc-landrop-inline-row' }, [
-          h('span', { key: 'name', children: `${target.name || t('noName')}${target.hostname ? ` · ${target.hostname}` : ''}` }),
-          h('span', { key: 'status', className: `mc-landrop-status ${target.status}`, title: target.message || '', children: statusLabel(target.status) }),
+        h('div', { key: 'list', className: 'mc-landrop-inline-list' }, jobTargets.map(target => h('div', { key: target.deviceId, className: 'mc-landrop-job-row' }, [
+          h('div', { key: 'top', className: 'mc-landrop-inline-row' }, [
+            h('span', { key: 'name', children: `${target.name || t('noName')}${target.hostname ? ` · ${target.hostname}` : ''}` }),
+            h('span', { key: 'status', className: `mc-landrop-status ${target.status}`, children: statusLabel(target.status) }),
+          ]),
+          target.message ? h('div', { key: 'msg', className: 'mc-landrop-job-msg', children: target.message }) : null,
         ]))),
       ])
 
@@ -2661,7 +2872,7 @@ window.__ModuleLoader__.load({
               className: 'mc-btn primary',
               disabled: busy === true || selectedMachines.length === 0,
               onClick: goNext,
-              children: [h(ActionIcon, { key: 'icon', name: 'landrop' }), h('span', { key: 'label', children: t('landropNext') })],
+              children: [h(ActionIcon, { key: 'icon', name: 'landrop' }), h('span', { key: 'label', children: t('landropNextWithCount', { count: selectedMachines.length }) })],
             }),
           ]
         : [
@@ -2669,7 +2880,7 @@ window.__ModuleLoader__.load({
               key: 'back',
               type: 'button',
               className: 'mc-btn',
-              disabled: busy === true,
+              disabled: busy === true || jobRunning === true,
               onClick: goBack,
               children: t('landropBack'),
             }),
@@ -2685,9 +2896,9 @@ window.__ModuleLoader__.load({
               key: 'send',
               type: 'button',
               className: 'mc-btn primary',
-              disabled: busy === true,
+              disabled: busy === true || jobRunning === true,
               onClick: send,
-              children: [h(ActionIcon, { key: 'icon', name: 'landrop' }), h('span', { key: 'label', children: busy === true ? t('landropSending') : t('landropSend') })],
+              children: [h(ActionIcon, { key: 'icon', name: 'landrop' }), h('span', { key: 'label', children: busy === true || jobRunning === true ? t('landropSending') : t('landropSend') })],
             }),
           ]
 
@@ -2855,12 +3066,32 @@ window.__ModuleLoader__.load({
 
     function RemoteConnectionModal({ form, t, busy, onChange, onSubmit, onCancel }) {
       const title = form.mode === 'update' ? t('remoteUpdateTitle') : t('remoteInitTitle')
+      const [keyPathBusy, setKeyPathBusy] = React.useState(false)
+      const [keyPathError, setKeyPathError] = React.useState('')
       const authOptions = [
         { value: 'keyFile', label: t('remoteAuthKeyFile') },
         { value: 'agent', label: t('remoteAuthAgent') },
         { value: 'password', label: t('remoteAuthPassword') },
       ]
       const set = (key, value) => onChange(key, value)
+      const keys = Array.isArray(form.keys) ? form.keys : []
+      const selectedKey = keys.find(key => key.name === form.keyName)
+      const customKeyPath = typeof form.keyPath === 'string' ? form.keyPath.trim() : ''
+      const chooseKeyFile = async () => {
+        if (busy === true || keyPathBusy === true) return
+        setKeyPathBusy(true)
+        setKeyPathError('')
+        try {
+          const payload = await apiPost('/local/key-pick', {})
+          if (payload?.cancelled !== true && typeof payload?.path === 'string' && payload.path.length > 0) {
+            set('keyPath', payload.path)
+          }
+        } catch (cause) {
+          setKeyPathError(`${t('keyPickBrowseFailed')}：${String(cause?.message ?? cause)}`)
+        } finally {
+          setKeyPathBusy(false)
+        }
+      }
       return h('div', { className: 'mc-modal-overlay' }, [
         h('div', { key: 'dialog', className: 'mc-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, [
           h('div', { key: 'head', className: 'mc-modal-head' }, [
@@ -2910,20 +3141,50 @@ window.__ModuleLoader__.load({
                   onChange: value => set('authType', value),
                 })),
               form.authType === 'keyFile'
-                ? (Array.isArray(form.keys) && form.keys.length > 0
-                    ? h(Field, { key: 'keyName', label: t('remoteKeySelect'), wide: true },
-                        h(SelectInput, {
-                          value: form.keyName,
-                          options: form.keys.map(key => ({
-                            value: key.name,
-                            label: `${key.path ?? key.name}${key.encrypted === true ? t('remoteKeyEncryptedSuffix') : ''}`,
-                          })),
-                          ariaLabel: t('remoteKeySelect'),
-                          disabled: busy,
-                          onChange: value => set('keyName', value),
-                        }))
-                    : h(Field, { key: 'no-keys', label: t('remoteKeySelect'), wide: true },
-                        h('div', { className: 'mc-hint', children: t('remoteNoLocalKeys') })))
+                ? [
+                    keys.length > 0
+                      ? h(Field, { key: 'keyName', label: t('remoteKeySelect'), wide: true },
+                          h(SelectInput, {
+                            value: form.keyName,
+                            options: keys.map(key => ({
+                              value: key.name,
+                              label: `${key.path ?? key.name}${key.encrypted === true ? t('remoteKeyEncryptedSuffix') : ''}`,
+                            })),
+                            ariaLabel: t('remoteKeySelect'),
+                            disabled: busy || keyPathBusy,
+                            onChange: value => {
+                              set('keyName', value)
+                              if (customKeyPath.length > 0) set('keyPath', '')
+                            },
+                          }))
+                      : h(Field, { key: 'no-keys', label: t('remoteKeySelect'), wide: true },
+                          h('div', { className: 'mc-hint', children: t('remoteNoLocalKeys') })),
+                    selectedKey?.encrypted === true && customKeyPath.length === 0
+                      ? h('div', { key: 'encrypted-hint', className: 'mc-status warn', children: t('remoteKeyEncryptedHint') })
+                      : null,
+                    h(Field, { key: 'keyPath', label: t('remoteKeyCustom'), wide: true },
+                      h('div', { key: 'row', className: 'mc-input-action-wrap' }, [
+                        h(TextInput, {
+                          key: 'input',
+                          value: form.keyPath ?? '',
+                          placeholder: t('fieldKeyPathPh'),
+                          ariaLabel: t('remoteKeyCustom'),
+                          disabled: busy || keyPathBusy,
+                          onChange: value => set('keyPath', value),
+                        }),
+                        h('button', {
+                          key: 'action',
+                          type: 'button',
+                          className: 'mc-input-inline-btn',
+                          disabled: busy || keyPathBusy,
+                          onClick: () => { chooseKeyFile().catch(() => {}) },
+                          children: t('remoteKeyChooseFile'),
+                        }),
+                      ])),
+                    keyPathError === ''
+                      ? null
+                      : h('div', { key: 'key-path-error', className: 'mc-status error', role: 'alert', children: keyPathError }),
+                  ]
                 : null,
               form.authType === 'password'
                 ? h(Field, { key: 'password', label: t('remotePassword'), wide: true },
@@ -3144,7 +3405,7 @@ window.__ModuleLoader__.load({
       .mc-modal-head h3 { margin: 0; font-size: var(--mc-font-subtitle); font-weight: 600; }
       .mc-modal-body { padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
       .mc-modal-body .mc-field { background: var(--dsw-alias-bg-layer-2); }
-      .mc-modal-foot { padding: 10px 16px 14px; display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--dsw-alias-border-l1); }
+      .mc-modal-foot { padding: 10px 16px 14px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--dsw-alias-border-l1); }
       /* 设置页纵向节奏：4px 基准，主间距 8/12/16/20；比主页面松一档，便于长文阅读 */
       .mc-settings { gap: 20px; padding: 20px 22px 26px; }
       .mc-settings-page { gap: 18px; }
@@ -3208,11 +3469,19 @@ window.__ModuleLoader__.load({
       .mc-landrop-item-meta { color: var(--dsw-alias-label-secondary); font-size: var(--mc-font-tiny); }
       .mc-landrop-inline-list { display: flex; flex-direction: column; gap: 4px; }
       .mc-landrop-inline-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--mc-font-small); }
+      .mc-landrop-manual { display: flex; align-items: center; gap: 8px; }
+      .mc-landrop-manual .mc-input { flex: 1 1 180px; min-width: 0; }
       .mc-landrop-status { font-size: var(--mc-font-small); }
       .mc-landrop-status.accepted { color: var(--dsw-alias-state-success-primary); }
       .mc-landrop-status.failed, .mc-landrop-status.rejected, .mc-landrop-status.blocked, .mc-landrop-status.timeout, .mc-landrop-status.invalid, .mc-landrop-status.duplicate { color: var(--dsw-alias-state-error-primary); }
       .mc-landrop-status.waiting, .mc-landrop-status.pending { color: var(--dsw-alias-state-warn-primary); }
       .mc-landrop-toast { position: fixed; right: 22px; bottom: 22px; z-index: 1200; max-width: 360px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--dsw-alias-state-success-primary); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-size: var(--mc-font-small); box-shadow: 0 10px 28px rgba(0, 0, 0, .3); }
+      .mc-landrop-dot { display: inline-block; width: 8px; height: 8px; flex: none; border-radius: 50%; margin-left: 2px; }
+      .mc-landrop-dot.on { background: #3fb950; box-shadow: 0 0 0 2px color-mix(in srgb, #3fb950 25%, transparent); }
+      .mc-landrop-dot.off { background: var(--dsw-alias-state-error-primary, #e5534b); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5534b) 22%, transparent); }
+      .mc-landrop-job-row { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; border-bottom: 1px solid var(--dsw-alias-border-l1); }
+      .mc-landrop-job-row:last-child { border-bottom: 0; }
+      .mc-landrop-job-msg { font-size: var(--mc-font-tiny); color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
       .mc-missing-edit { display: flex; gap: 8px; align-items: center; }
       .mc-missing-edit .mc-input { flex: 1; min-width: 0; }
       .mc-import-modal { width: min(760px, 100%); }
@@ -4070,8 +4339,11 @@ window.__ModuleLoader__.load({
         setServiceConfirmDelete(false)
         loadMachine(machine)
         const missing = collectMissingCredentialRefs(machine, state)
-        if (missing.length > 0) {
-          setMissingDialog({ machineId: machine?.id ?? '', machineName: machine?.name || t('noName'), refs: missing })
+        const missingKeys = missingKeyPathRows(machine, { ...(state?.keyStatus ?? {}), ...keyStatusExtra })
+        if (missing.length > 0 || missingKeys.length > 0) {
+          setMissingDialog({ machineId: machine?.id ?? '', machineName: machine?.name || t('noName'), refs: missing, keyPaths: missingKeys })
+        } else {
+          setMissingDialog(null)
         }
       }
 
@@ -4161,6 +4433,7 @@ window.__ModuleLoader__.load({
           user: typeof sshRow?.user === 'string' ? sshRow.user.trim() : '',
           authType: 'keyFile',
           keyName: keyMatch === null ? '' : keyMatch[1],
+          keyPath: keyMatch === null ? keyPath : '',
           keys: [],
           secret: '',
           privateKey: '',
@@ -4301,7 +4574,9 @@ window.__ModuleLoader__.load({
           ? (host.length === 0 && alias.length === 0)
           : host.length === 0
         const missingSecret = (remoteForm.authType === 'password' && remoteForm.secret.length === 0)
-          || (remoteForm.authType === 'keyFile' && (typeof remoteForm.keyName !== 'string' || remoteForm.keyName.length === 0))
+          || (remoteForm.authType === 'keyFile'
+            && (typeof remoteForm.keyName !== 'string' || remoteForm.keyName.length === 0)
+            && (typeof remoteForm.keyPath !== 'string' || remoteForm.keyPath.trim().length === 0))
         if (invalid || missingSecret) {
           setRemoteForm(prev => prev === null ? prev : { ...prev, error: t('remoteFormInvalid') })
           return
@@ -4314,7 +4589,9 @@ window.__ModuleLoader__.load({
           authType: remoteForm.authType,
           alias,
           ...(remoteForm.authType === 'password' ? { secret: remoteForm.secret } : {}),
-          ...(remoteForm.authType === 'keyFile' ? { keyName: remoteForm.keyName } : {}),
+          ...(remoteForm.authType === 'keyFile'
+            ? { keyName: remoteForm.keyName, keyPath: typeof remoteForm.keyPath === 'string' ? remoteForm.keyPath.trim() : '' }
+            : {}),
         }
         startRemote({
           mode: remoteForm.mode,
@@ -4665,6 +4942,19 @@ window.__ModuleLoader__.load({
         setCredentialConfirm(null)
       }
 
+      const onCheckKeyPath = async raw => {
+        const clean = typeof raw === 'string' ? raw.trim() : ''
+        if (clean.length === 0) return
+        try {
+          const payload = await apiGet(`/local/key-status?path=${encodeURIComponent(clean)}`)
+          if (payload?.status !== undefined && payload?.status !== null) {
+            setKeyStatusExtra(prev => ({ ...prev, [clean]: payload.status }))
+          }
+        } catch {
+          /* 校验失败不打断编辑，保存后仍有服务端状态 */
+        }
+      }
+
       const applyKeyPath = async (index, path, knownStatus) => {
         const clean = typeof path === 'string' ? path.trim() : ''
         if (clean.length === 0) return
@@ -4684,7 +4974,7 @@ window.__ModuleLoader__.load({
           return {
             ...prev,
             access: rows.map((row, at) => at === index
-              ? { ...(row ?? {}), authType: 'privateKey', keyPath: clean, authRef: '', alias: '' }
+              ? { ...(row ?? {}), authType: 'privateKey', keyPath: clean }
               : row),
           }
         })
@@ -4732,6 +5022,7 @@ window.__ModuleLoader__.load({
         }
         const payload = clone(draft)
         payload.tags = tagsText.split(/[,，]/u).map(item => item.trim()).filter(item => item.length > 0)
+        payload.access = Array.isArray(payload.access) ? payload.access.map(cleanAccessRowForSave) : []
         setBusy(true)
         setError(null)
         setNotice(null)
@@ -4775,7 +5066,15 @@ window.__ModuleLoader__.load({
 
       const machines = state?.machines ?? []
       const currentMachineId = state?.currentMachineId ?? null
+      const landropReceiveOn = state?.landrop?.enabled === true
       const draftMissingRefs = collectMissingCredentialRefs(draft, state)
+      const draftMissingKeyPaths = missingKeyPathRows(draft, effectiveKeyStatus)
+      const fabCount = draftMissingRefs.length + draftMissingKeyPaths.length
+      const fabLabel = draftMissingRefs.length > 0 && draftMissingKeyPaths.length > 0
+        ? t('missingCredFabAll', { count: fabCount })
+        : draftMissingKeyPaths.length > 0
+          ? t('missingKeyPathFab', { count: draftMissingKeyPaths.length })
+          : t('missingCredFab', { count: draftMissingRefs.length })
 
       let editor
       if (serviceContext !== null && serviceDraft !== null) {
@@ -4864,6 +5163,7 @@ window.__ModuleLoader__.load({
           onOpenService: onOpenServiceFromMachine,
           onAddService: () => onAddService(),
           onPickKeyPath: onOpenKeyPicker,
+          onCheckKeyPath,
           onInitLocal,
           onUpdateLocal,
           onInitRemote: () => beginRemote('init'),
@@ -4971,7 +5271,16 @@ window.__ModuleLoader__.load({
                         setNotice(null)
                         setLanDropReceiveOpen(true)
                       },
-                      children: [h(ActionIcon, { key: 'icon', name: 'landrop' }), h('span', { key: 'label', children: t('landropReceiveButton') })],
+                      children: [
+                        h(ActionIcon, { key: 'icon', name: 'receive' }),
+                        h('span', { key: 'label', children: t('landropReceiveButton') }),
+                        h('span', {
+                          key: 'dot',
+                          className: `mc-landrop-dot ${landropReceiveOn ? 'on' : 'off'}`,
+                          title: landropReceiveOn ? t('landropListeningOk') : t('landropListeningOff'),
+                          'aria-hidden': true,
+                        }),
+                      ],
                     }),
                   ]),
                   h('input', {
@@ -5133,6 +5442,10 @@ window.__ModuleLoader__.load({
           credentialsAvailable: state?.credentialsAvailable,
           onSave: onSaveMissingCredential,
           onClose: () => setMissingDialog(null),
+          onPickKeyPath: index => {
+            setMissingDialog(null)
+            if (typeof onOpenKeyPicker === 'function') onOpenKeyPicker(index).catch(() => {})
+          },
         }),
         keyPicker === null ? null : h(KeyPickerModal, {
           key: 'key-picker-modal',
@@ -5155,6 +5468,17 @@ window.__ModuleLoader__.load({
         lanDropReceiveOpen === true ? h(LandropReceiveModal, {
           key: 'landrop-receive-modal',
           t,
+          onSummaryChange: next => {
+            if (next === null || typeof next !== 'object') return
+            setState(prev => prev === null ? prev : {
+              ...prev,
+              landrop: {
+                enabled: next.enabled === true,
+                listening: next.listening === true,
+                listenError: next.listenError ?? '',
+              },
+            })
+          },
           onClose: () => {
             if (busy !== true) setLanDropReceiveOpen(false)
           },
@@ -5172,7 +5496,7 @@ window.__ModuleLoader__.load({
           onConfirm: onConfirmImport,
           onCancel: () => { if (importBusy !== true) { setImportDoc(null); setImportError(null) } },
         }),
-        draftMissingRefs.length > 0 && missingDialog === null
+        (draftMissingRefs.length > 0 || draftMissingKeyPaths.length > 0) && missingDialog === null
           ? h('button', {
               key: 'credential-fab',
               type: 'button',
@@ -5182,8 +5506,9 @@ window.__ModuleLoader__.load({
                 machineId: typeof draft?.id === 'string' ? draft.id : '',
                 machineName: (typeof draft?.name === 'string' && draft.name.trim().length > 0) ? draft.name : t('noName'),
                 refs: draftMissingRefs,
+                keyPaths: draftMissingKeyPaths,
               }),
-              children: t('missingCredFab', { count: draftMissingRefs.length }),
+              children: fabLabel,
             })
           : null,
       ])
@@ -5296,7 +5621,7 @@ window.__ModuleLoader__.load({
       name: 'machine-context-client',
       inject: ['slots', 'locale'],
       apply,
-      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
+      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
     }
     return module
   },

@@ -143,11 +143,17 @@ export function apply(ctx) {
   async function buildState() {
     const snapshot = store.snapshot(getHostname())
     const credentials = ctx.get('credentials')
+    const landropState = landrop.state()
     return {
       ...snapshot,
       credentialsAvailable: credentials !== undefined && typeof credentials.describe === 'function',
       authStatus: await collectAuthStatus(snapshot.machines),
       keyStatus: collectKeyStatus(snapshot.machines),
+      landrop: {
+        enabled: landropState.enabled === true,
+        listening: landropState.listening === true,
+        listenError: landropState.listenError ?? '',
+      },
     }
   }
 

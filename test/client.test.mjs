@@ -135,7 +135,7 @@ test('settings view, machine panel and remote modal render without throwing in s
     if (name === 'react') return reactMock
     throw new Error(`unexpected require ${name}`)
   })
-  const { ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
+  const { ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
   const t = key => zh[key] ?? key
   const settingsTree = SettingsView({ t, localeCode: 'zh', onBack: () => {} })
   assert.equal(settingsTree.props.className, 'mc-settings')
@@ -167,6 +167,21 @@ test('settings view, machine panel and remote modal render without throwing in s
     Array.from(collectMissingCredentialRefs({ access: [{ authRef: 'A' }, { authRef: '' }], services: [{ authRef: 'B' }] }, { authStatus: { A: { configured: false }, B: { configured: true } } })),
     ['A'],
   )
+  assert.deepEqual(
+    Array.from(collectMissingKeyPaths(
+      { access: [{ authType: 'privateKey', keyPath: '/bad' }, { authType: 'password', authRef: 'R' }, { authType: 'privateKey', keyPath: '/good' }] },
+      { '/bad': { ok: false, reason: 'not-found' }, '/good': { ok: true } },
+    )),
+    ['/bad'],
+  )
+  assert.deepEqual(
+    Array.from(missingKeyPathRows({ access: [{ authType: 'password', authRef: 'R' }, { authType: 'privateKey', keyPath: '/bad' }] }, { '/bad': { ok: false } })).map(item => ({ ...item })),
+    [{ path: '/bad', rowIndex: 1 }],
+  )
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(cleanAccessRowForSave({ authType: 'privateKey', keyPath: '~/.ssh/id_ed25519', authRef: 'R', alias: 'A' }))),
+    { authType: 'privateKey', keyPath: '~/.ssh/id_ed25519', authRef: '', alias: '' },
+  )
   const missingTree = MissingCredentialsDialog({
     dialog: { machineName: 'box', refs: ['SSH_Z'] },
     t,
@@ -175,6 +190,15 @@ test('settings view, machine panel and remote modal render without throwing in s
     onClose: () => {},
   })
   assert.ok(missingTree)
+  const missingKeyTree = MissingCredentialsDialog({
+    dialog: { machineName: 'box', refs: [], keyPaths: [{ path: '/bad/key', rowIndex: 0 }] },
+    t,
+    credentialsAvailable: true,
+    onSave: async () => null,
+    onClose: () => {},
+    onPickKeyPath: () => {},
+  })
+  assert.ok(missingKeyTree)
   const importTree = ImportPreviewModal({
     doc: {
       preview: {
@@ -188,6 +212,7 @@ test('settings view, machine panel and remote modal render without throwing in s
         mergeMatches: [{ imported: 'B', existing: 'B', hostname: 'b' }],
         nameConflicts: [],
         credentialRefs: [{ ref: 'SSH_Z', configured: false, sources: ['登录凭据 · A'] }],
+        keyPaths: [{ path: '~/.ssh/id_ed25519', valid: true, sources: ['登录凭据 · A'] }, { path: '/bad/key', valid: false, sources: ['登录凭据 · B'] }],
         settings: { customFieldCount: 1, promptOverrideLocales: ['zh'], aiConfig: { provider: 'p', model: 'm' } },
       },
     },

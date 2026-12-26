@@ -496,6 +496,20 @@ test('remote ssh-keys route lists ~/.ssh keys and keyFile connection reads the s
     const pending = pendingPrompts.get('session-test-1')
     assert.match(pending.instructions, /~\/\.ssh\/id_ed25519/u)
     assert.match(pending.instructions, /privateKey/u)
+
+    const customKeyFile = join(dir, 'custom_key')
+    writeFileSync(customKeyFile, '-----BEGIN OPENSSH PRIVATE KEY-----\nCUSTOMKEY\n-----END OPENSSH PRIVATE KEY-----\n')
+    response = await call(byPath('/remote/start'), 'POST', {
+      mode: 'init',
+      locale: 'zh',
+      targetName: 'box2',
+      connection: { method: 'ssh', host: '10.0.0.9', port: '22', user: 'dev', authType: 'keyFile', keyName: '', keyPath: customKeyFile },
+    })
+    assert.equal(response.body.ok, true, JSON.stringify(response.body))
+    assert.equal(remoteConnections.at(-1).authType, 'privateKey')
+    assert.match(remoteConnections.at(-1).secret, /CUSTOMKEY/u)
+    const customEntry = pendingProbes.get(response.body.probeId)
+    assert.equal(customEntry.meta.connection.keyPath, customKeyFile)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -621,8 +635,8 @@ test('landrop routes proxy state, enabled, scan, send, respond and trust', async
       calls.push(['enabled', enabled])
       return { ...baseState, enabled }
     },
-    scan: async () => {
-      calls.push(['scan'])
+    scan: async options => {
+      calls.push(['scan', options])
       return { devices: [], error: '' }
     },
     send: body => {
@@ -649,6 +663,8 @@ test('landrop routes proxy state, enabled, scan, send, respond and trust', async
 
     response = await call(byPath('/landrop/scan'), 'POST', {})
     assert.deepEqual(response.body.devices, [])
+    response = await call(byPath('/landrop/scan'), 'POST', { host: '192.168.5.9:53539' })
+    assert.deepEqual(response.body.devices, [])
 
     response = await call(byPath('/landrop/send'), 'POST', { deviceIds: ['d1'], machineIds: ['m1'] })
     assert.equal(response.body.job.id, 'job-1')
@@ -659,7 +675,8 @@ test('landrop routes proxy state, enabled, scan, send, respond and trust', async
     response = await call(byPath('/landrop/trust'), 'POST', { fingerprint: 'abc', action: 'untrust' })
     assert.equal(response.body.ok, true)
 
-    assert.deepEqual(calls.map(item => item[0]), ['enabled', 'scan', 'send', 'respond', 'trust'])
+    assert.deepEqual(calls.map(item => item[0]), ['enabled', 'scan', 'scan', 'send', 'respond', 'trust'])
+    assert.deepEqual(calls.find(item => item[0] === 'scan' && item[1]?.targets), ['scan', { targets: [{ address: '192.168.5.9', port: 53539 }] }])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

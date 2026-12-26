@@ -114,6 +114,10 @@ test('LanDrop discovery, encrypted transfer, manual trust, auto-accept and block
     assert.equal(device.hostname, 'receiver.local')
     assert.equal(device.fingerprint, receiver.landrop.publicIdentity().fingerprint)
     assert.equal(device.address, '127.0.0.1')
+    const manualScan = await sender.landrop.scan({ targets: [{ address: '127.0.0.1', port: receiver.landrop.state().udpPort }] })
+    assert.equal(manualScan.error, '')
+    assert.equal(manualScan.devices.length, 1)
+    assert.equal(manualScan.devices[0].deviceId, device.deviceId)
 
     const firstJob = sender.landrop.send({ deviceIds: [device.deviceId], machineIds: [machineA.id] })
     assert.equal(firstJob.status, 'running')
@@ -134,6 +138,9 @@ test('LanDrop discovery, encrypted transfer, manual trust, auto-accept and block
     assert.equal(receiver.landrop.state().trusted.some(entry => entry.fingerprint === sender.landrop.publicIdentity().fingerprint), true)
     assert.ok(receiver.landrop.state().lastNotice)
     assert.equal(receiver.landrop.state().lastNotice.senderName, 'sender')
+    assert.equal(receiver.landrop.state().recent.length, 1)
+    assert.equal(receiver.landrop.state().recent[0].kind, 'manual')
+    assert.equal(receiver.landrop.state().recent[0].senderName, 'sender')
 
     const secondJob = sender.landrop.send({ deviceIds: [device.deviceId], machineIds: [machineB.id] })
     assert.equal(secondJob.status, 'running')
@@ -144,6 +151,8 @@ test('LanDrop discovery, encrypted transfer, manual trust, auto-accept and block
     assert.equal(autoDone.targets[0].status, 'accepted')
     assert.equal(receiver.landrop.state().pending.length, 0)
     assert.equal(receiver.store.read().machines.length, 2)
+    assert.equal(receiver.landrop.state().recent.length, 2)
+    assert.equal(receiver.landrop.state().recent[0].kind, 'auto')
 
     const sentinelScan = await sentinel.landrop.scan()
     assert.equal(sentinelScan.devices.length, 1)
