@@ -135,7 +135,7 @@ test('settings view, machine panel and remote modal render without throwing in s
     if (name === 'react') return reactMock
     throw new Error(`unexpected require ${name}`)
   })
-  const { ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropIncomingOverlay, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
+  const { ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
   const t = key => zh[key] ?? key
   const settingsTree = SettingsView({ t, localeCode: 'zh', onBack: () => {} })
   assert.equal(settingsTree.props.className, 'mc-settings')
@@ -242,6 +242,8 @@ test('settings view, machine panel and remote modal render without throwing in s
     onClose: () => {},
   })
   assert.ok(landropTree)
+  const landropReceiveTree = LandropReceiveModal({ t, onClose: () => {} })
+  assert.ok(landropReceiveTree)
 
   const flattenNodes = value => {
     if (value === null || typeof value !== 'object') return []

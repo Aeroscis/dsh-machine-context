@@ -368,6 +368,7 @@ window.__ModuleLoader__.load({
       landropBack: '上一步',
       landropSelectedSummary: '将发送 {count} 台机器：{names}',
       landropReceiveTitle: '本机接收',
+      landropReceiveButton: '本机接收',
       landropReceiveToggle: '允许局域网设备发现并投送',
       landropReceiveHint: '默认关闭；开启后保持可被发现。陌生设备投送会弹窗确认，已信任设备自动接收并按主机名合并到本机（自动备份，不含任何密码/私钥值）。',
       landropFingerprint: '本机设备指纹：{fp}',
@@ -771,6 +772,7 @@ window.__ModuleLoader__.load({
       landropBack: 'Back',
       landropSelectedSummary: 'Sending {count} machines: {names}',
       landropReceiveTitle: 'Receive on this machine',
+      landropReceiveButton: 'Receiving',
       landropReceiveToggle: 'Allow LAN devices to discover and send to this machine',
       landropReceiveHint: 'Off by default; once enabled it stays discoverable. Drops from unknown devices ask for confirmation; trusted devices are accepted automatically and merged by hostname (with backup; no passwords or private keys).',
       landropFingerprint: 'Device fingerprint: {fp}',
@@ -2279,6 +2281,138 @@ window.__ModuleLoader__.load({
       ])
     }
 
+    function LandropReceiveModal(props) {
+      const { t, onClose } = props
+      const [state, setState] = React.useState(null)
+      const [busy, setBusy] = React.useState(false)
+      const [error, setError] = React.useState('')
+      const mountedRef = React.useRef(true)
+
+      React.useEffect(() => {
+        mountedRef.current = true
+        const refresh = async () => {
+          try {
+            const payload = await apiGet('/landrop/state')
+            if (mountedRef.current && payload?.state && typeof payload.state === 'object') setState(payload.state)
+          } catch (cause) {
+            if (mountedRef.current) setError(String(cause?.message ?? cause))
+          }
+        }
+        refresh()
+        const timer = setInterval(refresh, 1800)
+        return () => {
+          mountedRef.current = false
+          clearInterval(timer)
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [])
+
+      const toggleEnabled = async () => {
+        if (state === null || busy === true) return
+        setBusy(true)
+        setError('')
+        try {
+          const payload = await apiPost('/landrop/enabled', { enabled: state.enabled !== true })
+          if (mountedRef.current && payload?.state) setState(payload.state)
+        } catch (cause) {
+          if (mountedRef.current) setError(String(cause?.message ?? cause))
+        } finally {
+          if (mountedRef.current) setBusy(false)
+        }
+      }
+
+      const updateTrust = async (fingerprint, action) => {
+        if (busy === true) return
+        setBusy(true)
+        setError('')
+        try {
+          const payload = await apiPost('/landrop/trust', { fingerprint, action })
+          if (mountedRef.current && payload?.state) setState(payload.state)
+        } catch (cause) {
+          if (mountedRef.current) setError(`${t('landropActionFailed')}：${String(cause?.message ?? cause)}`)
+        } finally {
+          if (mountedRef.current) setBusy(false)
+        }
+      }
+
+      const enabled = state?.enabled === true
+      const listening = state?.listening === true
+      const trusted = Array.isArray(state?.trusted) ? state.trusted : []
+      const blocked = Array.isArray(state?.blocked) ? state.blocked : []
+
+      return h('div', { className: 'mc-modal-overlay' }, [
+        h('div', { key: 'dialog', className: 'mc-modal mc-landrop-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('landropReceiveTitle') }, [
+          h('div', { key: 'head', className: 'mc-modal-head' }, [
+            h('h3', { key: 'title', children: t('landropReceiveTitle') }),
+          ]),
+          h('div', { key: 'body', className: 'mc-modal-body' }, [
+            h('div', { key: 'receive', className: 'mc-landrop-section' }, [
+              h('label', { key: 'toggle', className: 'mc-import-check' }, [
+                h('input', {
+                  key: 'box',
+                  type: 'checkbox',
+                  checked: enabled,
+                  disabled: busy === true || state === null,
+                  onChange: toggleEnabled,
+                }),
+                h('span', { key: 'text', children: t('landropReceiveToggle') }),
+              ]),
+              h('div', { key: 'hint', className: 'mc-hint', children: t('landropReceiveHint') }),
+              h('div', { key: 'status', className: `mc-status ${state?.listenError ? 'warn' : enabled && listening ? 'ok' : ''}` }, [
+                state?.listenError
+                  ? t('landropListeningError', { msg: state.listenError })
+                  : enabled
+                    ? (listening ? t('landropListeningOk') : t('landropScanning'))
+                    : t('landropListeningOff'),
+              ]),
+              h('div', { key: 'fp', className: 'mc-hint', title: state?.fingerprint ?? '' }, [
+                t('landropFingerprint', { fp: state?.shortFingerprint ?? '…' }),
+              ]),
+            ]),
+            trusted.length === 0 ? null : h('div', { key: 'trusted', className: 'mc-landrop-section mc-landrop-inline-list' }, [
+              h('div', { key: 'label', className: 'mc-landrop-label', children: t('landropTrustedTitle') }),
+              ...trusted.map(entry => h('div', { key: entry.fingerprint, className: 'mc-landrop-inline-row' }, [
+                h('span', { key: 'text', children: `${entry.name || t('noName')}${entry.hostname ? ` · ${entry.hostname}` : ''} · ${entry.shortFingerprint}` }),
+                h('button', {
+                  key: 'remove',
+                  type: 'button',
+                  className: 'mc-link-btn',
+                  disabled: busy === true,
+                  onClick: () => updateTrust(entry.fingerprint, 'untrust'),
+                  children: t('landropRemove'),
+                }),
+              ])),
+            ]),
+            blocked.length === 0 ? null : h('div', { key: 'blocked', className: 'mc-landrop-section mc-landrop-inline-list' }, [
+              h('div', { key: 'label', className: 'mc-landrop-label', children: t('landropBlockedTitle') }),
+              ...blocked.map(entry => h('div', { key: entry.fingerprint, className: 'mc-landrop-inline-row' }, [
+                h('span', { key: 'text', children: `${entry.name || t('noName')}${entry.hostname ? ` · ${entry.hostname}` : ''} · ${entry.shortFingerprint}` }),
+                h('button', {
+                  key: 'unblock',
+                  type: 'button',
+                  className: 'mc-link-btn',
+                  disabled: busy === true,
+                  onClick: () => updateTrust(entry.fingerprint, 'unblock'),
+                  children: t('landropUnblock'),
+                }),
+              ])),
+            ]),
+            error === '' ? null : h('div', { key: 'error', className: 'mc-status error', role: 'alert', children: error }),
+          ]),
+          h('div', { key: 'foot', className: 'mc-modal-foot' }, [
+            h('button', {
+              key: 'close',
+              type: 'button',
+              className: 'mc-btn',
+              disabled: busy === true,
+              onClick: onClose,
+              children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('cancel') })],
+            }),
+          ]),
+        ]),
+      ])
+    }
+
     function LandropModal(props) {
       const { t, machines, onClose } = props
       const machineList = Array.isArray(machines) ? machines : []
@@ -2349,34 +2483,6 @@ window.__ModuleLoader__.load({
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [])
 
-      const toggleEnabled = async () => {
-        if (state === null || busy === true) return
-        setBusy(true)
-        setLoadError('')
-        try {
-          const payload = await apiPost('/landrop/enabled', { enabled: state.enabled !== true })
-          applyState(payload)
-        } catch (cause) {
-          if (mountedRef.current) setLoadError(String(cause?.message ?? cause))
-        } finally {
-          if (mountedRef.current) setBusy(false)
-        }
-      }
-
-      const updateTrust = async (fingerprint, action) => {
-        if (busy === true) return
-        setBusy(true)
-        setSendError('')
-        try {
-          const payload = await apiPost('/landrop/trust', { fingerprint, action })
-          applyState(payload)
-        } catch (cause) {
-          if (mountedRef.current) setSendError(`${t('landropActionFailed')}：${String(cause?.message ?? cause)}`)
-        } finally {
-          if (mountedRef.current) setBusy(false)
-        }
-      }
-
       const toggleDevice = deviceId => setSelectedDevices(prev => prev.includes(deviceId) ? prev.filter(id => id !== deviceId) : [...prev, deviceId])
       const toggleMachine = machineId => setSelectedMachines(prev => prev.includes(machineId) ? prev.filter(id => id !== machineId) : [...prev, machineId])
       const allMachinesSelected = machineList.length > 0 && machineList.every(machine => selectedMachines.includes(machine.id))
@@ -2432,10 +2538,6 @@ window.__ModuleLoader__.load({
         return t(map[status] ?? 'landropStatusFailed')
       }
 
-      const enabled = state?.enabled === true
-      const listening = state?.listening === true
-      const trusted = Array.isArray(state?.trusted) ? state.trusted : []
-      const blocked = Array.isArray(state?.blocked) ? state.blocked : []
       const job = state?.job ?? null
       const jobTargets = Array.isArray(job?.targets) ? job.targets : []
       const selectedMachineNames = machineList.filter(machine => selectedMachines.includes(machine.id)).map(machine => machine.name || t('noName'))
@@ -2482,59 +2584,6 @@ window.__ModuleLoader__.load({
           ? h('div', { key: 'empty', className: 'mc-hint', children: t('emptyList') })
           : h('div', { key: 'list', className: 'mc-landrop-list' }, machineRows),
         h('div', { key: 'hint', className: 'mc-hint', children: t('landropSendHint') }),
-      ])
-
-      const receiveSection = h('div', { key: 'receive', className: 'mc-landrop-section' }, [
-        h('div', { key: 'label', className: 'mc-landrop-label', children: t('landropReceiveTitle') }),
-        h('label', { key: 'toggle', className: 'mc-import-check' }, [
-          h('input', {
-            key: 'box',
-            type: 'checkbox',
-            checked: enabled,
-            disabled: busy === true || state === null,
-            onChange: toggleEnabled,
-          }),
-          h('span', { key: 'text', children: t('landropReceiveToggle') }),
-        ]),
-        h('div', { key: 'hint', className: 'mc-hint', children: t('landropReceiveHint') }),
-        h('div', { key: 'status', className: `mc-status ${state?.listenError ? 'warn' : enabled && listening ? 'ok' : ''}` }, [
-          state?.listenError
-            ? t('landropListeningError', { msg: state.listenError })
-            : enabled
-              ? (listening ? t('landropListeningOk') : t('landropScanning'))
-              : t('landropListeningOff'),
-        ]),
-        h('div', { key: 'fp', className: 'mc-hint', title: state?.fingerprint ?? '' }, [
-          t('landropFingerprint', { fp: state?.shortFingerprint ?? '…' }),
-        ]),
-        trusted.length === 0 ? null : h('div', { key: 'trusted', className: 'mc-landrop-inline-list' }, [
-          h('div', { key: 'label', className: 'mc-import-label', children: t('landropTrustedTitle') }),
-          ...trusted.map(entry => h('div', { key: entry.fingerprint, className: 'mc-landrop-inline-row' }, [
-            h('span', { key: 'text', children: `${entry.name || t('noName')}${entry.hostname ? ` · ${entry.hostname}` : ''} · ${entry.shortFingerprint}` }),
-            h('button', {
-              key: 'remove',
-              type: 'button',
-              className: 'mc-link-btn',
-              disabled: busy === true,
-              onClick: () => updateTrust(entry.fingerprint, 'untrust'),
-              children: t('landropRemove'),
-            }),
-          ])),
-        ]),
-        blocked.length === 0 ? null : h('div', { key: 'blocked', className: 'mc-landrop-inline-list' }, [
-          h('div', { key: 'label', className: 'mc-import-label', children: t('landropBlockedTitle') }),
-          ...blocked.map(entry => h('div', { key: entry.fingerprint, className: 'mc-landrop-inline-row' }, [
-            h('span', { key: 'text', children: `${entry.name || t('noName')}${entry.hostname ? ` · ${entry.hostname}` : ''} · ${entry.shortFingerprint}` }),
-            h('button', {
-              key: 'unblock',
-              type: 'button',
-              className: 'mc-link-btn',
-              disabled: busy === true,
-              onClick: () => updateTrust(entry.fingerprint, 'unblock'),
-              children: t('landropUnblock'),
-            }),
-          ])),
-        ]),
       ])
 
       const devicesSection = h('div', { key: 'devices', className: 'mc-landrop-section' }, [
@@ -2592,7 +2641,6 @@ window.__ModuleLoader__.load({
               h('div', { key: 'text', className: 'mc-hint', children: t('landropSelectedSummary', { count: selectedMachineNames.length, names: summaryNames }) }),
             ]),
             devicesSection,
-            receiveSection,
             jobSection,
             sendErrorNode,
           ]
@@ -3930,6 +3978,7 @@ window.__ModuleLoader__.load({
       const [keyPicker, setKeyPicker] = React.useState(null)
       const [keyStatusExtra, setKeyStatusExtra] = React.useState({})
       const [lanDropOpen, setLanDropOpen] = React.useState(false)
+      const [lanDropReceiveOpen, setLanDropReceiveOpen] = React.useState(false)
       const effectiveKeyStatus = {
         ...(state?.keyStatus !== null && typeof state?.keyStatus === 'object' ? state.keyStatus : {}),
         ...keyStatusExtra,
@@ -3989,7 +4038,7 @@ window.__ModuleLoader__.load({
             cancelled || dirty === true || busy === true || detecting === true || starting !== null
             || loading === true || credentialTarget !== null || credentialBusy === true
             || credentialConfirm !== null || confirmDelete === true || serviceContext !== null
-            || remoteForm !== null || importDoc !== null || missingDialog !== null || keyPicker !== null || lanDropOpen === true
+            || remoteForm !== null || importDoc !== null || missingDialog !== null || keyPicker !== null || lanDropOpen === true || lanDropReceiveOpen === true
           ) return
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
           try {
@@ -4007,7 +4056,7 @@ window.__ModuleLoader__.load({
           clearInterval(timer)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [view, dirty, isNew, busy, detecting, starting, loading, credentialTarget, credentialBusy, credentialConfirm, confirmDelete, selectedId, serviceContext, remoteForm, importDoc, missingDialog, keyPicker, lanDropOpen])
+      }, [view, dirty, isNew, busy, detecting, starting, loading, credentialTarget, credentialBusy, credentialConfirm, confirmDelete, selectedId, serviceContext, remoteForm, importDoc, missingDialog, keyPicker, lanDropOpen, lanDropReceiveOpen])
 
       const confirmDiscard = () => dirty !== true || window.confirm(t('discardConfirm'))
 
@@ -4908,6 +4957,18 @@ window.__ModuleLoader__.load({
                     },
                     children: [h(ActionIcon, { key: 'icon', name: 'landrop' }), h('span', { key: 'label', children: t('landropButton') })],
                   }),
+                  h('button', {
+                    key: 'landrop-receive',
+                    type: 'button',
+                    className: 'mc-btn',
+                    disabled: exportBusy === true || importBusy === true || loadFailed === true,
+                    onClick: () => {
+                      setError(null)
+                      setNotice(null)
+                      setLanDropReceiveOpen(true)
+                    },
+                    children: [h(ActionIcon, { key: 'icon', name: 'landrop' }), h('span', { key: 'label', children: t('landropReceiveButton') })],
+                  }),
                   h('input', {
                     key: 'import-file',
                     type: 'file',
@@ -5086,6 +5147,13 @@ window.__ModuleLoader__.load({
             if (busy !== true) setLanDropOpen(false)
           },
         }) : null,
+        lanDropReceiveOpen === true ? h(LandropReceiveModal, {
+          key: 'landrop-receive-modal',
+          t,
+          onClose: () => {
+            if (busy !== true) setLanDropReceiveOpen(false)
+          },
+        }) : null,
         importDoc === null ? null : h(ImportPreviewModal, {
           key: 'import-modal',
           doc: importDoc,
@@ -5223,7 +5291,7 @@ window.__ModuleLoader__.load({
       name: 'machine-context-client',
       inject: ['slots', 'locale'],
       apply,
-      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropIncomingOverlay, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
+      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, ActionIcon, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
     }
     return module
   },
