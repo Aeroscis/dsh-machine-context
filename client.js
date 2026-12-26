@@ -269,6 +269,7 @@ window.__ModuleLoader__.load({
       keyPickCustomPh: '~/.ssh/id_ed25519 或绝对路径',
       keyPickBrowse: '选择文件…',
       keyPickConfirm: '确定',
+      keyPickUse: '使用',
       keyPickBrowsing: '正在打开文件选择框…',
       keyPickBrowseFailed: '无法打开文件选择框',
       keyPickInvalid: '私钥文件不存在或不是有效的 SSH 私钥',
@@ -613,6 +614,7 @@ window.__ModuleLoader__.load({
       keyPickCustomPh: '~/.ssh/id_ed25519 or an absolute path',
       keyPickBrowse: 'Choose file…',
       keyPickConfirm: 'OK',
+      keyPickUse: 'Use',
       keyPickBrowsing: 'Opening file chooser…',
       keyPickBrowseFailed: 'Could not open file chooser',
       keyPickInvalid: 'Private key file does not exist or is not a valid SSH private key',
@@ -1199,8 +1201,26 @@ window.__ModuleLoader__.load({
     function KeyPickerModal(props) {
       const { t, target, busy, error, onChoose, onBrowse, onCancel } = props
       const keys = Array.isArray(target?.keys) ? target.keys : []
+      const keyOptions = keys.map(key => {
+        const path = key.path ?? `~/.ssh/${key.name}`
+        return { value: path, label: `${path}${key.encrypted === true ? t('remoteKeyEncryptedSuffix') : ''}` }
+      })
       const [customPath, setCustomPath] = React.useState(target?.current ?? '')
+      const [selectedKey, setSelectedKey] = React.useState(() => {
+        const current = target?.current ?? ''
+        if (keyOptions.some(option => option.value === current)) return current
+        return keyOptions[0]?.value ?? ''
+      })
       React.useEffect(() => { setCustomPath(target?.current ?? '') }, [target?.current])
+      React.useEffect(() => {
+        setSelectedKey(prev => {
+          if (prev.length > 0 && keyOptions.some(option => option.value === prev)) return prev
+          const current = target?.current ?? ''
+          if (current.length > 0 && keyOptions.some(option => option.value === current)) return current
+          return keyOptions[0]?.value ?? ''
+        })
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [target?.keys, target?.current])
       const trimmed = customPath.trim()
       return h('div', { className: 'mc-modal-overlay' }, [
         h('div', { key: 'dialog', className: 'mc-modal mc-key-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('keyPickTitle') }, [
@@ -1210,18 +1230,26 @@ window.__ModuleLoader__.load({
           h('div', { key: 'body', className: 'mc-modal-body' }, [
             h('div', { key: 'hint', className: 'mc-hint', children: t('fieldKeyPathHint') }),
             h('div', { key: 'local-label', className: 'mc-import-label', children: t('keyPickLocalList') }),
-            keys.length === 0
+            keyOptions.length === 0
               ? h('div', { key: 'empty', className: 'mc-hint', children: t('keyPickEmpty') })
-              : h('div', { key: 'key-list', className: 'mc-key-list' }, keys.map(key => h('button', {
-                  key: key.name,
-                  type: 'button',
-                  className: 'mc-key-option',
-                  disabled: busy === true,
-                  onClick: () => onChoose(key.path ?? `~/.ssh/${key.name}`),
-                }, [
-                  h('span', { key: 'path', className: 'mc-key-option-path', children: key.path ?? `~/.ssh/${key.name}` }),
-                  key.encrypted === true ? h('span', { key: 'enc', className: 'mc-key-option-note', children: t('remoteKeyEncryptedSuffix') }) : null,
-                ]))),
+              : h('div', { key: 'key-row', className: 'mc-key-custom' }, [
+                  h(SelectInput, {
+                    key: 'local-select',
+                    value: selectedKey,
+                    options: keyOptions,
+                    ariaLabel: t('keyPickLocalList'),
+                    disabled: busy === true,
+                    onChange: setSelectedKey,
+                  }),
+                  h('button', {
+                    key: 'use',
+                    type: 'button',
+                    className: 'mc-btn primary',
+                    disabled: busy === true || selectedKey.length === 0,
+                    onClick: () => onChoose(selectedKey),
+                    children: t('keyPickUse'),
+                  }),
+                ]),
             h('div', { key: 'custom-label', className: 'mc-import-label', children: t('keyPickCustom') }),
             h('div', { key: 'custom-row', className: 'mc-key-custom' }, [
               h(TextInput, {
@@ -2466,11 +2494,6 @@ window.__ModuleLoader__.load({
       .mc-missing-ref-line { display: flex; align-items: center; gap: 8px; }
       .mc-missing-warn { color: var(--dsw-alias-state-error-primary); }
       .mc-missing-ref { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--mc-font-small); color: var(--dsw-alias-state-error-primary); }
-      .mc-key-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 12px; }
-      .mc-key-option { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; text-align: left; cursor: pointer; }
-      .mc-key-option:hover:not(:disabled) { border-color: var(--dsw-alias-brand-primary); }
-      .mc-key-option-path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--mc-font-small); overflow-wrap: anywhere; }
-      .mc-key-option-note { flex: none; font-size: var(--mc-font-tiny); color: var(--dsw-alias-label-secondary); }
       .mc-key-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
       .mc-key-custom .mc-input { flex: 1 1 200px; min-width: 160px; }
       .mc-missing-edit { display: flex; gap: 8px; align-items: center; }
