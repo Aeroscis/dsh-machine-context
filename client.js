@@ -360,10 +360,10 @@ window.__ModuleLoader__.load({
       protoHttp: 'HTTP',
       protoWebdav: 'WebDAV',
       protoOther: '其他',
-      landropButton: '局域网共享（LanDrop）',
-      landropTitle: '局域网共享（LanDrop）',
-      landropPickMachinesTitle: '局域网共享（LanDrop）· 选择要发送的机器',
-      landropPickDevicesTitle: '局域网共享（LanDrop）· 选择接收设备',
+      landropButton: '局域网共享',
+      landropTitle: '局域网共享',
+      landropPickMachinesTitle: '局域网共享 · 选择要发送的机器',
+      landropPickDevicesTitle: '局域网共享 · 选择接收设备',
       landropNext: '下一步',
       landropBack: '上一步',
       landropSelectedSummary: '将发送 {count} 台机器：{names}',
@@ -764,10 +764,10 @@ window.__ModuleLoader__.load({
       protoHttp: 'HTTP',
       protoWebdav: 'WebDAV',
       protoOther: 'Other',
-      landropButton: 'LAN share (LanDrop)',
-      landropTitle: 'LAN share (LanDrop)',
-      landropPickMachinesTitle: 'LAN share (LanDrop) · Choose machines',
-      landropPickDevicesTitle: 'LAN share (LanDrop) · Choose devices',
+      landropButton: 'LAN share',
+      landropTitle: 'LAN share',
+      landropPickMachinesTitle: 'LAN share · Choose machines',
+      landropPickDevicesTitle: 'LAN share · Choose devices',
       landropNext: 'Next',
       landropBack: 'Back',
       landropSelectedSummary: 'Sending {count} machines: {names}',
@@ -3184,8 +3184,9 @@ window.__ModuleLoader__.load({
       .mc-prompt-chip-scope { line-height: 1.4; }
 
       .mc-input-invalid { border-color: var(--dsw-alias-state-error-primary) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-error-primary) 45%, transparent); }
-      .mc-list-top-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 2px 6px; }
-      .mc-list-top-actions .mc-btn { flex: 1; padding: 6px 8px; }
+      .mc-list-top-actions { display: flex; flex-direction: column; gap: 8px; padding: 2px 2px 6px; }
+      .mc-list-action-row { display: flex; gap: 8px; }
+      .mc-list-action-row .mc-btn { flex: 1 1 0; min-width: 0; justify-content: center; padding: 6px 8px; white-space: nowrap; }
       .mc-credential-fab { position: absolute; right: 22px; bottom: 18px; z-index: 30; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--dsw-alias-state-error-primary); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 18%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-state-error-primary); font: inherit; font-size: var(--mc-font-small); font-weight: 600; cursor: pointer; box-shadow: 0 8px 22px rgba(0, 0, 0, .28); }
       .mc-credential-fab:hover { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 26%, var(--dsw-alias-bg-layer-1)); }
       .mc-missing-modal { width: min(560px, 100%); }
@@ -4929,46 +4930,50 @@ window.__ModuleLoader__.load({
             h('div', { key: 'body', className: 'mc-body' }, [
               h('aside', { key: 'list', className: 'mc-list-pane' }, [
                 h('div', { key: 'transfer-actions', className: 'mc-list-top-actions' }, [
-                  h('button', {
-                    key: 'export',
-                    type: 'button',
-                    className: 'mc-btn',
-                    disabled: exportBusy === true || importBusy === true || loadFailed === true,
-                    onClick: onExport,
-                    children: [h(ActionIcon, { key: 'icon', name: 'export' }), h('span', { key: 'label', children: t('exportButton') })],
-                  }),
-                  h('button', {
-                    key: 'import',
-                    type: 'button',
-                    className: 'mc-btn',
-                    disabled: exportBusy === true || importBusy === true || loadFailed === true,
-                    onClick: onTriggerImport,
-                    children: [h(ActionIcon, { key: 'icon', name: 'import' }), h('span', { key: 'label', children: t('importButton') })],
-                  }),
-                  h('button', {
-                    key: 'landrop',
-                    type: 'button',
-                    className: 'mc-btn',
-                    disabled: exportBusy === true || importBusy === true || loadFailed === true,
-                    onClick: () => {
-                      setError(null)
-                      setNotice(null)
-                      setLanDropOpen(true)
-                    },
-                    children: [h(ActionIcon, { key: 'icon', name: 'landrop' }), h('span', { key: 'label', children: t('landropButton') })],
-                  }),
-                  h('button', {
-                    key: 'landrop-receive',
-                    type: 'button',
-                    className: 'mc-btn',
-                    disabled: exportBusy === true || importBusy === true || loadFailed === true,
-                    onClick: () => {
-                      setError(null)
-                      setNotice(null)
-                      setLanDropReceiveOpen(true)
-                    },
-                    children: [h(ActionIcon, { key: 'icon', name: 'landrop' }), h('span', { key: 'label', children: t('landropReceiveButton') })],
-                  }),
+                  h('div', { key: 'io-row', className: 'mc-list-action-row' }, [
+                    h('button', {
+                      key: 'export',
+                      type: 'button',
+                      className: 'mc-btn',
+                      disabled: exportBusy === true || importBusy === true || loadFailed === true,
+                      onClick: onExport,
+                      children: [h(ActionIcon, { key: 'icon', name: 'export' }), h('span', { key: 'label', children: t('exportButton') })],
+                    }),
+                    h('button', {
+                      key: 'import',
+                      type: 'button',
+                      className: 'mc-btn',
+                      disabled: exportBusy === true || importBusy === true || loadFailed === true,
+                      onClick: onTriggerImport,
+                      children: [h(ActionIcon, { key: 'icon', name: 'import' }), h('span', { key: 'label', children: t('importButton') })],
+                    }),
+                  ]),
+                  h('div', { key: 'landrop-row', className: 'mc-list-action-row' }, [
+                    h('button', {
+                      key: 'landrop',
+                      type: 'button',
+                      className: 'mc-btn',
+                      disabled: exportBusy === true || importBusy === true || loadFailed === true,
+                      onClick: () => {
+                        setError(null)
+                        setNotice(null)
+                        setLanDropOpen(true)
+                      },
+                      children: [h(ActionIcon, { key: 'icon', name: 'landrop' }), h('span', { key: 'label', children: t('landropButton') })],
+                    }),
+                    h('button', {
+                      key: 'landrop-receive',
+                      type: 'button',
+                      className: 'mc-btn',
+                      disabled: exportBusy === true || importBusy === true || loadFailed === true,
+                      onClick: () => {
+                        setError(null)
+                        setNotice(null)
+                        setLanDropReceiveOpen(true)
+                      },
+                      children: [h(ActionIcon, { key: 'icon', name: 'landrop' }), h('span', { key: 'label', children: t('landropReceiveButton') })],
+                    }),
+                  ]),
                   h('input', {
                     key: 'import-file',
                     type: 'file',
