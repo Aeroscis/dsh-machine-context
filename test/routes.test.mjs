@@ -51,14 +51,25 @@ function setup(overrides = {}) {
   const createdSessions = []
   const sentMessages = []
   const selectedModels = []
-  const workspace = { id: 'w-default', path: '/tmp/default-workspace', title: 'default-workspace' }
+  // DSH 0.4（workspace 存储 v3）：Workspace 实体只带 defaultEnvironmentId，目录从环境里读。
+  const workspace = { id: 'w-default', defaultEnvironmentId: 'env-default', title: 'default-workspace' }
+  const environmentDirectories = new Map([['env-default', '/tmp/default-workspace']])
   const agent = {
     model: { select(selection) { selectedModels.push(selection) } },
     followup(message) { sentMessages.push(message) },
   }
   const ctx = {
     get(name) {
-      if (name === 'workspaceRegistry') return { list: () => [workspace], get: id => id === workspace.id ? workspace : undefined }
+      if (name === 'workspaceRegistry') return {
+        list: () => [workspace],
+        get: id => id === workspace.id ? workspace : undefined,
+        environments: {
+          mainDirectory(environmentId) {
+            if (!environmentDirectories.has(environmentId)) throw new Error(`unknown environment ${environmentId}`)
+            return environmentDirectories.get(environmentId)
+          },
+        },
+      }
       if (name === 'workspaceController') return { initializeDefault: async () => ({ workspace: { workspaceId: workspace.id } }) }
       if (name === 'sessionController') return {
         create: async request => {
@@ -285,6 +296,7 @@ test('session routes start init and update sessions in the default workspace wit
     assert.equal(response.body.ok, true)
     assert.equal(response.body.sessionId, 'session-test-1')
     assert.equal(response.body.workspaceId, 'w-default')
+    assert.equal(response.body.workspacePath, '/tmp/default-workspace')
     assert.equal(createdSessions[0].workspaceId, 'w-default')
     const pending = pendingPrompts.get('session-test-1')
     assert.ok(pending)
