@@ -470,6 +470,18 @@ window.__ModuleLoader__.load({
       windowsSshRepairAction: '重新安装 / 修复',
       windowsSshInstallingAction: '安装中…',
       windowsSshUacHint: '点击后会弹出 UAC 授权窗口，请点「是」；安装期间不要关闭该窗口，完成后结果会显示在这里。',
+      windowsAuxLoginTitle: '如何从其他机器登录这台 Windows',
+      windowsAuxLoginConnectHint: '确认上方显示 SSH 服务正在运行，然后在另一台机器的终端里运行（默认端口 22）：',
+      windowsAuxLoginCommandFallback: 'ssh <Windows 用户名>@<本机局域网 IP>',
+      windowsAuxLoginCurrentUser: '本机当前账户名：{user}（SSH 命令里的用户名就用它）。',
+      windowsAuxLoginAccountTitle: 'SSH 用户名和密码取决于 Windows 账户类型',
+      windowsAuxLoginMicrosoftTitle: '用 Microsoft 账户登录 Windows',
+      windowsAuxLoginMicrosoftText: 'SSH 用户名填本机账户名（whoami 输出的反斜杠后那一段）；密码填 Microsoft 账户密码，不是 Windows Hello PIN。',
+      windowsAuxLoginLocalTitle: '没有登录 Microsoft 账户（本地账户）',
+      windowsAuxLoginLocalText: 'SSH 用户名和密码都填这台 Windows 的本地账户凭据（用户名同样是 whoami 反斜杠后那一段），不是 Windows Hello PIN。',
+      windowsAuxLoginKeyTitle: '改用公钥登录（适合自动连接）',
+      windowsAuxLoginKeyText: '把另一台机器的 ~/.ssh/id_*.pub 内容加入本机授权文件：管理员账户是 C:\\ProgramData\\ssh\\administrators_authorized_keys，普通账户是 %USERPROFILE%\\.ssh\\authorized_keys。之后该机器用对应私钥即可免密登录。',
+      windowsAuxLoginNote: '密码只在终端提示符里由本人输入，不要写进脚本、命令行参数或聊天记录。如果 Microsoft 账户密码被拒，先确认输入的不是 PIN；无密码或只配置了通行密钥的账户无法使用 SSH 密码登录，请改用公钥。',
       windowsAuxJobDone: '安装完成，SSH 服务已就绪',
       windowsAuxJobCancelled: '已取消管理员授权，未做任何更改',
       windowsAuxJobFailed: '安装失败',
@@ -933,6 +945,18 @@ window.__ModuleLoader__.load({
       windowsSshRepairAction: 'Reinstall / repair',
       windowsSshInstallingAction: 'Installing…',
       windowsSshUacHint: 'A UAC prompt will appear; click "Yes". Keep this window open while it installs; the result is shown here when finished.',
+      windowsAuxLoginTitle: 'How to sign in to this Windows PC from another machine',
+      windowsAuxLoginConnectHint: 'Make sure the SSH service above is running, then run this in a terminal on the other machine (default port 22):',
+      windowsAuxLoginCommandFallback: 'ssh <Windows username>@<this PC LAN IP>',
+      windowsAuxLoginCurrentUser: 'Current account name on this PC: {user} (use it as the SSH username).',
+      windowsAuxLoginAccountTitle: 'The SSH username and password depend on the Windows account type',
+      windowsAuxLoginMicrosoftTitle: 'Signed in to Windows with a Microsoft account',
+      windowsAuxLoginMicrosoftText: 'Use the local account name as the SSH username (the part after the backslash in whoami); the password is the Microsoft account password, not the Windows Hello PIN.',
+      windowsAuxLoginLocalTitle: 'Not signed in with a Microsoft account (local account)',
+      windowsAuxLoginLocalText: 'Use this Windows local account’s username and local password for SSH (the username is also the part after the backslash in whoami), not the Windows Hello PIN.',
+      windowsAuxLoginKeyTitle: 'Use public-key login instead (recommended for automation)',
+      windowsAuxLoginKeyText: 'Add the other machine’s ~/.ssh/id_*.pub line to an authorized keys file on this PC: administrators use C:\\ProgramData\\ssh\\administrators_authorized_keys; standard users use %USERPROFILE%\\.ssh\\authorized_keys. That machine can then log in with its matching private key without a password.',
+      windowsAuxLoginNote: 'Type passwords only at the terminal prompt yourself; never put them in scripts, command-line arguments, or chat logs. If the Microsoft account password is rejected, make sure it is not the PIN; passwordless or passkey-only accounts cannot use SSH password login, so use a public key instead.',
       windowsAuxJobDone: 'Installation complete; SSH service is ready',
       windowsAuxJobCancelled: 'Administrator approval was cancelled; nothing changed',
       windowsAuxJobFailed: 'Installation failed',
@@ -2847,6 +2871,38 @@ window.__ModuleLoader__.load({
         ? t('windowsSshInstallingAction')
         : (installed === true ? t('windowsSshRepairAction') : t('windowsSshInstallAction'))
 
+      const login = status?.login ?? null
+      const loginUser = typeof login?.username === 'string' ? login.username.trim() : ''
+      const loginAddresses = Array.isArray(login?.addresses) ? login.addresses : []
+      const primaryAddress = loginAddresses.find(item => item !== null && typeof item === 'object' && typeof item.address === 'string' && item.address.trim().length > 0)
+      const sshCommand = loginUser.length > 0 && primaryAddress !== undefined
+        ? `ssh ${loginUser}@${primaryAddress.address.trim()}`
+        : t('windowsAuxLoginCommandFallback')
+      const loginGuide = status === null || supported === true
+        ? h('div', { key: 'login-guide', className: 'mc-aux-guide' }, [
+            h('div', { key: 'title', className: 'mc-aux-guide-title', children: t('windowsAuxLoginTitle') }),
+            h('div', { key: 'connect-hint', className: 'mc-hint', children: t('windowsAuxLoginConnectHint') }),
+            h('code', { key: 'command', className: 'mc-aux-command', children: sshCommand }),
+            loginUser.length > 0
+              ? h('div', { key: 'current-user', className: 'mc-hint', children: t('windowsAuxLoginCurrentUser', { user: loginUser }) })
+              : null,
+            h('div', { key: 'account-title', className: 'mc-aux-guide-subtitle', children: t('windowsAuxLoginAccountTitle') }),
+            h('div', { key: 'microsoft', className: 'mc-aux-guide-item' }, [
+              h('div', { key: 'title', className: 'mc-aux-guide-label', children: t('windowsAuxLoginMicrosoftTitle') }),
+              h('div', { key: 'text', className: 'mc-hint', children: t('windowsAuxLoginMicrosoftText') }),
+            ]),
+            h('div', { key: 'local', className: 'mc-aux-guide-item' }, [
+              h('div', { key: 'title', className: 'mc-aux-guide-label', children: t('windowsAuxLoginLocalTitle') }),
+              h('div', { key: 'text', className: 'mc-hint', children: t('windowsAuxLoginLocalText') }),
+            ]),
+            h('div', { key: 'public-key', className: 'mc-aux-guide-item' }, [
+              h('div', { key: 'title', className: 'mc-aux-guide-label', children: t('windowsAuxLoginKeyTitle') }),
+              h('div', { key: 'text', className: 'mc-hint', children: t('windowsAuxLoginKeyText') }),
+            ]),
+            h('div', { key: 'note', className: 'mc-aux-guide-note', children: t('windowsAuxLoginNote') }),
+          ])
+        : null
+
       return h('div', { className: 'mc-modal-overlay' }, [
         h('div', { key: 'dialog', className: 'mc-modal mc-windows-aux-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('windowsAuxTitle') }, [
           h('div', { key: 'head', className: 'mc-modal-head' }, [
@@ -2889,6 +2945,7 @@ window.__ModuleLoader__.load({
                   jobNode,
                 ])
               : null,
+            loginGuide,
             loadError === '' ? null : h('div', { key: 'load-error', className: 'mc-status error', role: 'alert', children: loadError }),
             actionError === '' ? null : h('div', { key: 'action-error', className: 'mc-status error', role: 'alert', children: actionError }),
           ]),
@@ -3757,7 +3814,7 @@ window.__ModuleLoader__.load({
       .mc-modal-body { padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
       .mc-modal-body .mc-field { background: var(--dsw-alias-bg-layer-2); }
       .mc-modal-foot { padding: 10px 16px 14px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--dsw-alias-border-l1); }
-      .mc-windows-aux-modal { width: min(560px, 100%); }
+      .mc-windows-aux-modal { width: min(640px, 100%); }
       .mc-windows-aux-logo { display: inline-flex; align-items: center; color: var(--dsw-alias-brand-primary); }
       .mc-aux-item { border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
       .mc-aux-item .mc-status { margin: 0; display: flex; align-items: center; gap: 6px; }
@@ -3767,6 +3824,14 @@ window.__ModuleLoader__.load({
       .mc-aux-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-alias-label-secondary); flex: none; }
       .mc-aux-dot.on { background: var(--dsw-alias-state-success-primary); }
       .mc-aux-dot.warn { background: var(--dsw-alias-state-warn-primary); }
+      .mc-aux-guide { border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+      .mc-aux-guide-title { font-size: var(--mc-font-heading); font-weight: 600; }
+      .mc-aux-guide-subtitle { margin-top: 2px; font-size: var(--mc-font-small); font-weight: 600; }
+      .mc-aux-command { display: block; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--mc-font-small); line-height: 1.5; overflow-wrap: anywhere; user-select: all; }
+      .mc-aux-guide-item { display: flex; flex-direction: column; gap: 2px; }
+      .mc-aux-guide-label { font-size: var(--mc-font-small); font-weight: 600; }
+      .mc-aux-guide .mc-hint { line-height: 1.55; }
+      .mc-aux-guide-note { margin-top: 2px; padding-top: 8px; border-top: 1px solid var(--dsw-alias-border-l1); font-size: var(--mc-font-tiny); color: var(--dsw-alias-label-secondary); line-height: 1.55; }
       /* 设置页纵向节奏：4px 基准，主间距 8/12/16/20；比主页面松一档，便于长文阅读 */
       .mc-settings { gap: 20px; padding: 20px 22px 26px; }
       .mc-settings-page { gap: 18px; }

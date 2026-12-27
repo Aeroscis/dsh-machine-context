@@ -59,6 +59,7 @@ test('windows aux service tracks installer progress and success without double-s
         return child
       },
       probeSsh: async () => probeState,
+      probeLogin: () => ({ username: 'aeroscis', addresses: [{ interface: 'WLAN', address: '192.168.5.30' }] }),
       powerShellExe: 'powershell.exe',
       scriptPath: 'X:\\plugin\\lib\\windows-ssh-install.ps1',
       logPath,
@@ -69,6 +70,7 @@ test('windows aux service tracks installer progress and success without double-s
     assert.equal(initial.supported, true)
     assert.deepEqual(initial.ssh, { installed: false, service: 'absent', listening: false })
     assert.equal(initial.job, null)
+    assert.deepEqual(initial.login, { username: 'aeroscis', addresses: [{ interface: 'WLAN', address: '192.168.5.30' }] })
 
     const started = await service.startSshInstall()
     assert.equal(spawned.length, 1)
@@ -101,6 +103,7 @@ test('windows aux service tracks installer progress and success without double-s
     const finished = await service.status()
     assert.equal(finished.ssh.service, 'running')
     assert.equal(finished.ssh.listening, true)
+    assert.deepEqual(finished.login, initial.login)
     assert.equal(finished.job.state, 'succeeded')
     assert.equal(finished.job.phase, 'done')
     assert.equal(finished.job.exitCode, 0)

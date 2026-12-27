@@ -776,6 +776,7 @@ test('Windows Aux modal shows SSH state, starts install, and follows the job to 
     supported: true,
     platform: 'win32',
     ssh: { installed: false, service: 'absent', listening: false },
+    login: { username: 'aeroscis', addresses: [{ interface: 'WLAN', address: '192.168.5.30' }, { interface: 'vEthernet (Default Switch)', address: '172.22.112.1' }] },
     job: null,
   }
   vm.runInNewContext(source, {
@@ -841,7 +842,10 @@ test('Windows Aux modal shows SSH state, starts install, and follows the job to 
     throw new Error(`unexpected require ${name}`)
   })
   const { WindowsAuxModal, WindowsLogoIcon, zh } = moduleExports.__test
-  const t = key => zh[key] ?? key
+  const t = (key, vars) => {
+    const text = zh[key] ?? key
+    return vars === undefined ? text : text.replace(/\{(\w+)\}/gu, (whole, name) => name in vars ? String(vars[name]) : whole)
+  }
   let closed = false
   const walk = node => {
     if (node === null || typeof node !== 'object') return []
@@ -872,6 +876,15 @@ test('Windows Aux modal shows SSH state, starts install, and follows the job to 
   assert.equal(installButton().props.disabled, false)
   assert.ok(nodes().some(node => typeof node.props?.className === 'string' && node.props.className.includes('mc-status') && textOf(node).includes('尚未安装 OpenSSH Server')))
   assert.ok(nodes().some(node => textOf(node).includes('本机 SSH 安装')))
+  assert.ok(nodes().some(node => textOf(node).includes('如何从其他机器登录这台 Windows')))
+  const commandNode = nodes().find(node => node.type === 'code' && node.props?.className === 'mc-aux-command')
+  assert.ok(commandNode)
+  assert.equal(textOf(commandNode), 'ssh aeroscis@192.168.5.30')
+  assert.ok(nodes().some(node => textOf(node).includes('本机当前账户名：aeroscis')))
+  assert.ok(nodes().some(node => textOf(node).includes('用 Microsoft 账户登录 Windows') && textOf(node).includes('Microsoft 账户密码') && textOf(node).includes('不是 Windows Hello PIN')))
+  assert.ok(nodes().some(node => textOf(node).includes('没有登录 Microsoft 账户（本地账户）') && textOf(node).includes('本地账户凭据')))
+  assert.ok(nodes().some(node => textOf(node).includes('改用公钥登录') && textOf(node).includes('administrators_authorized_keys')))
+  assert.ok(nodes().some(node => textOf(node).includes('密码只在终端提示符里由本人输入')))
 
   installButton().props.onClick()
   await new Promise(resolve => setTimeout(resolve, 20))
