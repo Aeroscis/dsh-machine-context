@@ -1,6 +1,6 @@
 # Changelog
 
-## 未发布
+## 0.3.0 — 2026-12-28
 
 - Windows 辅助弹窗新增「如何从其他机器登录这台 Windows」指引：`GET /dsh-machine-context/api/windows/aux/status` 新增返回当前本机账户名与可用局域网 IPv4 地址（`login.username` / `login.addresses`），弹窗据此显示 `ssh 用户名@IP` 命令示例，并分别说明用 Microsoft 账户登录 Windows（密码填 Microsoft 账户密码，不是 Windows Hello PIN）与未登录 Microsoft 账户/本地账户（填本地账户用户名和密码）的区别，同时给出公钥授权文件路径与密码只在终端提示符里本人输入的注意事项。
 - 新增「Windows 辅助」：仅 Windows 宿主在当前本机主机名右侧显示带 Windows 徽标的「Windows 辅助」按钮，点击弹窗，目前含「本机 SSH 安装」一项——一键下载并校验官方 Win32-OpenSSH、安装注册 `sshd` 并设为自动启动、放行防火墙 TCP 22、写入管理员授权公钥，弹窗实时显示 SSH 服务状态、安装阶段与结果（支持等待 UAC 授权、失败原因与取消）；安装脚本位于 `lib/windows-ssh-install.ps1`，新增 `GET /dsh-machine-context/api/windows/aux/status` 与 `POST /dsh-machine-context/api/windows/aux/ssh/install`。
