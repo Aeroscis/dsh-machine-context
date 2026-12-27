@@ -91,6 +91,11 @@ test('client dictionaries cover both languages with the same keys', () => {
   assert.equal(en.landropAcceptTrust, 'Accept and trust')
   assert.match(zh.landropIncomingHint, /按主机名合并/)
   assert.match(zh.landropIncomingHint, /区别只在是否信任/)
+  assert.equal(zh.windowsAuxButton, 'Windows 辅助')
+  assert.equal(en.windowsAuxButton, 'Windows tools')
+  assert.equal(zh.windowsSshInstallTitle, '本机 SSH 安装')
+  assert.match(zh.windowsSshInstallDesc, /OpenSSH Server/)
+  assert.match(zh.windowsSshUacHint, /UAC/)
   const empty = emptyMachine()
   assert.equal(empty.hostname, '')
   assert.equal(normalizeDraft({ name: 'A' }).name, 'A')
@@ -147,7 +152,7 @@ test('settings view, machine panel and remote modal render without throwing in s
     if (name === 'react') return reactMock
     throw new Error(`unexpected require ${name}`)
   })
-  const { ActionIcon, ToggleSwitch, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
+  const { ActionIcon, WindowsLogoIcon, WindowsAuxModal, windowsAuxPhaseText, ToggleSwitch, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
   const t = key => zh[key] ?? key
   const settingsTree = SettingsView({ t, localeCode: 'zh', onBack: () => {} })
   assert.equal(settingsTree.props.className, 'mc-settings')
@@ -311,6 +316,10 @@ test('settings view, machine panel and remote modal render without throwing in s
   assert.ok(ActionIcon({ name: 'add' })?.type === 'svg')
   assert.ok(ActionIcon({ name: 'cancel' })?.type === 'svg')
   assert.ok(ActionIcon({ name: 'grip' })?.type === 'svg')
+  assert.equal(WindowsLogoIcon({})?.type, 'svg')
+  assert.equal(windowsAuxPhaseText(t, 'service'), zh.windowsAuxPhaseService)
+  const windowsAuxTree = WindowsAuxModal({ t, onClose: () => {} })
+  assert.equal(windowsAuxTree.props.className, 'mc-modal-overlay')
   const listAddButton = (function walk(node) {
     if (node === null || typeof node !== 'object') return null
     if (node.type === 'button' && node.props?.key === 'add' && node.props?.className === 'mc-btn') return node
@@ -619,6 +628,278 @@ test('machine panel renders drag grips and persists keyboard reorder through /re
   assert.deepEqual(JSON.parse(reorderCall.init.body), { ids: ['m2', 'm1'] })
   assert.deepEqual(itemIds(), ['m2', 'm1'])
   assert.deepEqual(serverState.machines.map(machine => machine.id), ['m2', 'm1'])
+  for (const cleanup of cleanups) {
+    if (typeof cleanup === 'function') cleanup()
+  }
+})
+
+test('Windows tools button sits right of the current hostname on Windows only and opens its modal', async () => {
+  const renderPanel = async platform => {
+    let loaded
+    vm.runInNewContext(source, {
+      window: { __ModuleLoader__: { load(definition) { loaded = definition } } },
+      document: { visibilityState: 'visible' },
+      fetch: async url => {
+        if (String(url).endsWith('/state')) {
+          return {
+            status: 200,
+            json: async () => ({
+              ok: true,
+              state: {
+                platform,
+                dataFile: 'machines.json',
+                currentHostname: 'AeroscisR9KP2021H',
+                currentMachineId: null,
+                ambiguousCurrent: false,
+                machines: [],
+                authStatus: {},
+                keyStatus: {},
+                landrop: { enabled: false, listening: false, listenError: '' },
+              },
+            }),
+          }
+        }
+        throw new Error(`unexpected request ${url}`)
+      },
+      setInterval: () => 0,
+      clearInterval: () => {},
+    })
+    const cells = []
+    let cursor = 0
+    let effects = []
+    let started = false
+    let latestTree = null
+    const reactMock = {
+      Fragment: Symbol('Fragment'),
+      createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+      useState(initial) {
+        const index = cursor++
+        if (!(index in cells)) cells[index] = { value: typeof initial === 'function' ? initial() : initial }
+        const setValue = next => {
+          const value = typeof next === 'function' ? next(cells[index].value) : next
+          if (value === cells[index].value) return
+          cells[index].value = value
+          if (started) render()
+        }
+        return [cells[index].value, setValue]
+      },
+      useRef(initial) {
+        const index = cursor++
+        if (!(index in cells)) cells[index] = { current: initial }
+        return cells[index]
+      },
+      useCallback(fn) {
+        return fn
+      },
+      useEffect(callback) {
+        effects.push(callback)
+      },
+    }
+    const moduleExports = loaded.factory(name => {
+      if (name === 'react') return reactMock
+      throw new Error(`unexpected require ${name}`)
+    })
+    const { MachineContextPanel, zh } = moduleExports.__test
+    const t = key => zh[key] ?? key
+    const render = () => {
+      cursor = 0
+      effects = []
+      latestTree = MachineContextPanel({ t, localeCode: 'zh', openSession: () => {} })
+      return latestTree
+    }
+    started = true
+    render()
+    const cleanups = effects.map(callback => callback())
+    await new Promise(resolve => setTimeout(resolve, 20))
+    return { moduleExports, getTree: () => latestTree, cleanups }
+  }
+  const walk = node => {
+    if (node === null || typeof node !== 'object') return []
+    if (Array.isArray(node)) return node.flatMap(walk)
+    const kids = node.children && node.children.length > 0 ? node.children : node.props?.children
+    return [node, ...walk(kids)]
+  }
+  const flatten = value => {
+    if (value === null || value === undefined) return []
+    if (Array.isArray(value)) return value.flatMap(flatten)
+    return [value]
+  }
+  const textOf = node => {
+    if (typeof node === 'string' || typeof node === 'number') return String(node)
+    if (Array.isArray(node)) return node.map(textOf).join('')
+    if (node !== null && typeof node === 'object') {
+      const kids = node.children && node.children.length > 0 ? node.children : node.props?.children
+      return textOf(kids)
+    }
+    return ''
+  }
+
+  const win = await renderPanel('win32')
+  const winNodes = walk(win.getTree())
+  const currentRow = winNodes.find(node => node.type === 'div' && node.props?.key === 'current')
+  assert.ok(currentRow)
+  assert.match(currentRow.props.className, /mc-current-status/)
+  const rowChildren = flatten(currentRow.children).filter(item => typeof item === 'object' && item !== null)
+  assert.equal(rowChildren[0]?.props?.key, 'host')
+  const auxButton = rowChildren[1]
+  assert.equal(auxButton?.type, 'button')
+  assert.equal(auxButton.props.key, 'windows-aux')
+  assert.equal(textOf(auxButton), 'Windows 辅助')
+  const { WindowsLogoIcon, WindowsAuxModal, zh } = win.moduleExports.__test
+  assert.ok(walk(auxButton).some(node => node.type === WindowsLogoIcon))
+  assert.equal(zh.windowsAuxButton, 'Windows 辅助')
+
+  auxButton.props.onClick()
+  const openedModal = walk(win.getTree()).find(node => node.type === WindowsAuxModal)
+  assert.ok(openedModal)
+  assert.equal(openedModal.props.key, 'windows-aux-modal')
+  assert.equal(typeof openedModal.props.onClose, 'function')
+  for (const cleanup of win.cleanups) {
+    if (typeof cleanup === 'function') cleanup()
+  }
+
+  const other = await renderPanel('darwin')
+  const otherNodes = walk(other.getTree())
+  assert.equal(otherNodes.some(node => node.type === 'button' && node.props?.key === 'windows-aux'), false)
+  for (const cleanup of other.cleanups) {
+    if (typeof cleanup === 'function') cleanup()
+  }
+})
+
+test('Windows Aux modal shows SSH state, starts install, and follows the job to completion', async () => {
+  let loaded
+  let intervalCb = null
+  const calls = []
+  const jsonResponse = payload => ({ status: 200, json: async () => payload })
+  let server = {
+    ok: true,
+    supported: true,
+    platform: 'win32',
+    ssh: { installed: false, service: 'absent', listening: false },
+    job: null,
+  }
+  vm.runInNewContext(source, {
+    window: { __ModuleLoader__: { load(definition) { loaded = definition } } },
+    document: { visibilityState: 'visible' },
+    fetch: async (url, init) => {
+      if (String(url).endsWith('/windows/aux/status')) {
+        calls.push({ path: 'status' })
+        return jsonResponse(server)
+      }
+      if (String(url).endsWith('/windows/aux/ssh/install')) {
+        calls.push({ path: 'install', method: init?.method })
+        server = {
+          ...server,
+          job: { id: 'job-1', state: 'running', phase: 'waiting-admin', startedAt: 1, finishedAt: null, exitCode: null, error: '' },
+        }
+        return jsonResponse(server)
+      }
+      throw new Error(`unexpected request ${url}`)
+    },
+    setInterval: callback => {
+      intervalCb = callback
+      return 1
+    },
+    clearInterval: () => {},
+  })
+  const cells = []
+  let cursor = 0
+  let effects = []
+  let started = false
+  let latestTree = null
+  const render = () => {
+    cursor = 0
+    effects = []
+    latestTree = WindowsAuxModal({ t, onClose: () => { closed = true } })
+    return latestTree
+  }
+  const reactMock = {
+    Fragment: Symbol('Fragment'),
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+    useState(initial) {
+      const index = cursor++
+      if (!(index in cells)) cells[index] = { value: typeof initial === 'function' ? initial() : initial }
+      const setValue = next => {
+        const value = typeof next === 'function' ? next(cells[index].value) : next
+        if (value === cells[index].value) return
+        cells[index].value = value
+        if (started) render()
+      }
+      return [cells[index].value, setValue]
+    },
+    useRef(initial) {
+      const index = cursor++
+      if (!(index in cells)) cells[index] = { current: initial }
+      return cells[index]
+    },
+    useEffect(callback) {
+      effects.push(callback)
+    },
+  }
+  const moduleExports = loaded.factory(name => {
+    if (name === 'react') return reactMock
+    throw new Error(`unexpected require ${name}`)
+  })
+  const { WindowsAuxModal, WindowsLogoIcon, zh } = moduleExports.__test
+  const t = key => zh[key] ?? key
+  let closed = false
+  const walk = node => {
+    if (node === null || typeof node !== 'object') return []
+    if (Array.isArray(node)) return node.flatMap(walk)
+    const kids = node.children && node.children.length > 0 ? node.children : node.props?.children
+    return [node, ...walk(kids)]
+  }
+  const textOf = node => {
+    if (typeof node === 'string' || typeof node === 'number') return String(node)
+    if (Array.isArray(node)) return node.map(textOf).join('')
+    if (node !== null && typeof node === 'object') {
+      const kids = node.children && node.children.length > 0 ? node.children : node.props?.children
+      return textOf(kids)
+    }
+    return ''
+  }
+  const nodes = () => walk(latestTree)
+  const installButton = () => nodes().find(node => node.type === 'button' && node.props?.key === 'install')
+
+  started = true
+  render()
+  const cleanups = effects.map(callback => callback())
+  await new Promise(resolve => setTimeout(resolve, 20))
+
+  assert.equal(nodes().find(node => node.props?.className === 'mc-modal mc-windows-aux-modal')?.props?.role, 'dialog')
+  assert.ok(nodes().some(node => node.type === WindowsLogoIcon))
+  assert.equal(textOf(installButton()), '一键安装')
+  assert.equal(installButton().props.disabled, false)
+  assert.ok(nodes().some(node => typeof node.props?.className === 'string' && node.props.className.includes('mc-status') && textOf(node).includes('尚未安装 OpenSSH Server')))
+  assert.ok(nodes().some(node => textOf(node).includes('本机 SSH 安装')))
+
+  installButton().props.onClick()
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(calls.filter(call => call.path === 'install').length, 1)
+  assert.equal(calls.find(call => call.path === 'install').method, 'POST')
+  assert.equal(textOf(installButton()), '安装中…')
+  assert.equal(installButton().props.disabled, true)
+  const runningJob = nodes().find(node => node.props?.['data-mc-job-state'] === 'running')
+  assert.ok(runningJob)
+  assert.match(textOf(runningJob), /UAC/)
+
+  server = {
+    ...server,
+    ssh: { installed: true, service: 'running', listening: true },
+    job: { id: 'job-1', state: 'succeeded', phase: 'done', startedAt: 1, finishedAt: 2, exitCode: 0, error: '' },
+  }
+  assert.equal(typeof intervalCb, 'function')
+  await intervalCb()
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(textOf(installButton()), '重新安装 / 修复')
+  assert.equal(installButton().props.disabled, false)
+  const doneJob = nodes().find(node => node.props?.['data-mc-job-state'] === 'succeeded')
+  assert.ok(doneJob)
+  assert.match(textOf(doneJob), /安装完成/)
+  assert.ok(nodes().some(node => textOf(node).includes('SSH 服务运行中，22 端口正在监听')))
+
+  nodes().find(node => node.type === 'button' && node.props?.key === 'close').props.onClick()
+  assert.equal(closed, true)
   for (const cleanup of cleanups) {
     if (typeof cleanup === 'function') cleanup()
   }

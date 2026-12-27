@@ -452,6 +452,37 @@ window.__ModuleLoader__.load({
       landropAutoNotice: '已自动接收来自 {name} 的机器上下文（{count} 条，已合并并备份）',
       landropManualNotice: '已接收来自 {name} 的机器上下文（{count} 条，已合并并备份）',
       landropActionFailed: '处理失败',
+      windowsAuxButton: 'Windows 辅助',
+      windowsAuxTitle: 'Windows 辅助',
+      windowsAuxHint: '这台 Windows 的常用辅助工具。',
+      windowsAuxLoading: '正在检查…',
+      windowsAuxLoadFailed: '读取 Windows 辅助状态失败',
+      windowsAuxInstallStartFailed: '启动安装失败',
+      windowsAuxSshUnsupported: 'Windows 辅助只在这台主机是 Windows 时可用',
+      windowsSshInstallTitle: '本机 SSH 安装',
+      windowsSshInstallDesc: '安装并启用 OpenSSH Server，让其他机器可以通过 SSH 连接这台电脑。',
+      windowsSshStateRunning: 'SSH 服务运行中',
+      windowsSshStateRunningListening: 'SSH 服务运行中，22 端口正在监听',
+      windowsSshStateStopped: 'SSH 服务已安装但未运行',
+      windowsSshStateAbsent: '尚未安装 OpenSSH Server',
+      windowsSshStateUnknown: 'SSH 服务状态未知',
+      windowsSshInstallAction: '一键安装',
+      windowsSshRepairAction: '重新安装 / 修复',
+      windowsSshInstallingAction: '安装中…',
+      windowsSshUacHint: '点击后会弹出 UAC 授权窗口，请点「是」；安装期间不要关闭该窗口，完成后结果会显示在这里。',
+      windowsAuxJobDone: '安装完成，SSH 服务已就绪',
+      windowsAuxJobCancelled: '已取消管理员授权，未做任何更改',
+      windowsAuxJobFailed: '安装失败',
+      windowsAuxPhaseWaitingAdmin: '正在请求管理员权限（请在 UAC 弹窗点「是」）…',
+      windowsAuxPhaseDownload: '正在下载并校验 OpenSSH 安装包…',
+      windowsAuxPhaseInstall: '正在安装 OpenSSH 到 Program Files…',
+      windowsAuxPhaseService: '正在注册并启动 sshd 服务…',
+      windowsAuxPhaseFirewall: '正在放行防火墙 TCP 22…',
+      windowsAuxPhaseKeys: '正在写入登录公钥…',
+      windowsAuxPhaseVerify: '正在自检…',
+      windowsAuxPhaseDone: '安装完成',
+      windowsAuxPhaseFailed: '安装失败',
+      windowsAuxPhaseUnknown: '正在处理…',
     }
 
     const en = {
@@ -884,6 +915,37 @@ window.__ModuleLoader__.load({
       landropAutoNotice: 'Auto-received machine context from {name} ({count} records; merged and backed up)',
       landropManualNotice: 'Received machine context from {name} ({count} records; merged and backed up)',
       landropActionFailed: 'Action failed',
+      windowsAuxButton: 'Windows tools',
+      windowsAuxTitle: 'Windows tools',
+      windowsAuxHint: 'Handy tools for this Windows machine.',
+      windowsAuxLoading: 'Checking…',
+      windowsAuxLoadFailed: 'Failed to load Windows tools status',
+      windowsAuxInstallStartFailed: 'Failed to start installation',
+      windowsAuxSshUnsupported: 'Windows tools are only available when the host is Windows',
+      windowsSshInstallTitle: 'Install local SSH',
+      windowsSshInstallDesc: 'Install and enable OpenSSH Server so other machines can connect to this PC over SSH.',
+      windowsSshStateRunning: 'SSH service is running',
+      windowsSshStateRunningListening: 'SSH service is running; port 22 is listening',
+      windowsSshStateStopped: 'SSH service is installed but not running',
+      windowsSshStateAbsent: 'OpenSSH Server is not installed yet',
+      windowsSshStateUnknown: 'SSH service status is unknown',
+      windowsSshInstallAction: 'Install',
+      windowsSshRepairAction: 'Reinstall / repair',
+      windowsSshInstallingAction: 'Installing…',
+      windowsSshUacHint: 'A UAC prompt will appear; click "Yes". Keep this window open while it installs; the result is shown here when finished.',
+      windowsAuxJobDone: 'Installation complete; SSH service is ready',
+      windowsAuxJobCancelled: 'Administrator approval was cancelled; nothing changed',
+      windowsAuxJobFailed: 'Installation failed',
+      windowsAuxPhaseWaitingAdmin: 'Requesting administrator permission (click "Yes" in the UAC prompt)…',
+      windowsAuxPhaseDownload: 'Downloading and verifying the OpenSSH package…',
+      windowsAuxPhaseInstall: 'Installing OpenSSH to Program Files…',
+      windowsAuxPhaseService: 'Registering and starting the sshd service…',
+      windowsAuxPhaseFirewall: 'Allowing TCP 22 through the firewall…',
+      windowsAuxPhaseKeys: 'Writing authorized keys…',
+      windowsAuxPhaseVerify: 'Running self-checks…',
+      windowsAuxPhaseDone: 'Done',
+      windowsAuxPhaseFailed: 'Failed',
+      windowsAuxPhaseUnknown: 'Working…',
     }
 
     function formatText(template, vars) {
@@ -1322,6 +1384,22 @@ window.__ModuleLoader__.load({
         ])
       }
       return null
+    }
+
+    function WindowsLogoIcon({ size = 14 }) {
+      return h('svg', {
+        className: 'mc-windows-logo',
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'currentColor',
+        'aria-hidden': true,
+      }, [
+        h('path', { key: 'tl', d: 'M3 5.1 10.4 4.1V11.4H3Z' }),
+        h('path', { key: 'tr', d: 'M11.6 3.9 21 2.6V11.4H11.6Z' }),
+        h('path', { key: 'bl', d: 'M3 12.6H10.4V19.9L3 18.9Z' }),
+        h('path', { key: 'br', d: 'M11.6 12.6H21V21.4L11.6 20.1Z' }),
+      ])
     }
 
     function ToggleSwitch({ checked, disabled, onChange, label, ariaLabel }) {
@@ -2662,6 +2740,171 @@ window.__ModuleLoader__.load({
       ])
     }
 
+    function windowsAuxPhaseText(t, phase) {
+      if (phase === 'waiting-admin') return t('windowsAuxPhaseWaitingAdmin')
+      if (phase === 'download') return t('windowsAuxPhaseDownload')
+      if (phase === 'install') return t('windowsAuxPhaseInstall')
+      if (phase === 'service') return t('windowsAuxPhaseService')
+      if (phase === 'firewall') return t('windowsAuxPhaseFirewall')
+      if (phase === 'keys') return t('windowsAuxPhaseKeys')
+      if (phase === 'verify') return t('windowsAuxPhaseVerify')
+      if (phase === 'done') return t('windowsAuxPhaseDone')
+      if (phase === 'failed') return t('windowsAuxPhaseFailed')
+      return t('windowsAuxPhaseUnknown')
+    }
+
+    function WindowsAuxModal(props) {
+      const { t, onClose } = props
+      const [status, setStatus] = React.useState(null)
+      const [busy, setBusy] = React.useState(false)
+      const [loadError, setLoadError] = React.useState('')
+      const [actionError, setActionError] = React.useState('')
+      const mountedRef = React.useRef(true)
+
+      React.useEffect(() => {
+        mountedRef.current = true
+        const refresh = async () => {
+          try {
+            const payload = await apiGet('/windows/aux/status')
+            if (mountedRef.current && payload !== null && typeof payload === 'object') {
+              setStatus(payload)
+              setLoadError('')
+            }
+          } catch (cause) {
+            if (mountedRef.current) setLoadError(`${t('windowsAuxLoadFailed')}：${String(cause?.message ?? cause)}`)
+          }
+        }
+        refresh()
+        const timer = setInterval(refresh, 1500)
+        return () => {
+          mountedRef.current = false
+          clearInterval(timer)
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [])
+
+      const supported = status === null ? true : status.supported !== false
+      const ssh = status?.ssh ?? null
+      const job = status?.job ?? null
+      const jobRunning = job?.state === 'running'
+      const installing = busy === true || jobRunning === true
+      const installed = ssh?.installed === true
+
+      const onInstall = async () => {
+        if (installing === true) return
+        setBusy(true)
+        setActionError('')
+        try {
+          const payload = await apiPost('/windows/aux/ssh/install', {})
+          if (mountedRef.current && payload !== null && typeof payload === 'object') setStatus(payload)
+        } catch (cause) {
+          if (mountedRef.current) setActionError(`${t('windowsAuxInstallStartFailed')}：${String(cause?.message ?? cause)}`)
+        } finally {
+          if (mountedRef.current) setBusy(false)
+        }
+      }
+
+      let sshText = t('windowsSshStateUnknown')
+      let sshClass = ''
+      if (ssh !== null) {
+        if (ssh.service === 'running') {
+          sshText = ssh.listening === true ? t('windowsSshStateRunningListening') : t('windowsSshStateRunning')
+          sshClass = 'ok'
+        } else if (ssh.service === 'stopped') {
+          sshText = t('windowsSshStateStopped')
+          sshClass = 'warn'
+        } else if (ssh.service === 'absent') {
+          sshText = t('windowsSshStateAbsent')
+        }
+      }
+
+      let jobNode = null
+      if (job !== null && typeof job === 'object') {
+        let jobText = ''
+        let jobClass = ''
+        if (job.state === 'running') {
+          jobText = windowsAuxPhaseText(t, job.phase)
+        } else if (job.state === 'succeeded') {
+          jobText = t('windowsAuxJobDone')
+          jobClass = 'ok'
+        } else if (job.state === 'cancelled') {
+          jobText = t('windowsAuxJobCancelled')
+          jobClass = 'warn'
+        } else {
+          jobText = `${t('windowsAuxJobFailed')}：${job.error || ''}`
+          jobClass = 'error'
+        }
+        jobNode = h('div', {
+          key: 'job',
+          className: `mc-status ${jobClass}`.trim(),
+          'data-mc-job-state': job.state,
+          role: job.state === 'failed' ? 'alert' : 'status',
+          children: jobText,
+        })
+      }
+
+      const installLabel = installing === true
+        ? t('windowsSshInstallingAction')
+        : (installed === true ? t('windowsSshRepairAction') : t('windowsSshInstallAction'))
+
+      return h('div', { className: 'mc-modal-overlay' }, [
+        h('div', { key: 'dialog', className: 'mc-modal mc-windows-aux-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('windowsAuxTitle') }, [
+          h('div', { key: 'head', className: 'mc-modal-head' }, [
+            h('span', { key: 'logo', className: 'mc-windows-aux-logo' }, [h(WindowsLogoIcon, { key: 'windows', size: 18 })]),
+            h('h3', { key: 'title', children: t('windowsAuxTitle') }),
+          ]),
+          h('div', { key: 'body', className: 'mc-modal-body' }, [
+            status === null ? h('div', { key: 'loading', className: 'mc-hint', children: t('windowsAuxLoading') }) : null,
+            status !== null && supported !== true
+              ? h('div', { key: 'unsupported', className: 'mc-status warn', children: t('windowsAuxSshUnsupported') })
+              : null,
+            status === null || supported === true
+              ? h('div', { key: 'hint', className: 'mc-hint', children: t('windowsAuxHint') })
+              : null,
+            status === null || supported === true
+              ? h('div', { key: 'ssh-item', className: 'mc-aux-item' }, [
+                  h('div', { key: 'row', className: 'mc-aux-item-row' }, [
+                    h('div', { key: 'info', className: 'mc-aux-item-info' }, [
+                      h('div', { key: 'title', className: 'mc-aux-item-title', children: t('windowsSshInstallTitle') }),
+                      h('div', { key: 'desc', className: 'mc-hint', children: t('windowsSshInstallDesc') }),
+                    ]),
+                    h('button', {
+                      key: 'install',
+                      type: 'button',
+                      className: 'mc-btn accent',
+                      disabled: installing === true || status === null,
+                      onClick: () => { onInstall().catch(() => {}) },
+                      children: installLabel,
+                    }),
+                  ]),
+                  h('div', { key: 'ssh-state', className: `mc-status ${sshClass}`.trim(), role: 'status' }, [
+                    h('span', {
+                      key: 'dot',
+                      className: `mc-aux-dot${ssh?.service === 'running' && ssh?.listening === true ? ' on' : ssh?.service === 'stopped' ? ' warn' : ''}`,
+                      'aria-hidden': true,
+                    }),
+                    h('span', { key: 'text', children: sshText }),
+                  ]),
+                  h('div', { key: 'uac-hint', className: 'mc-hint', children: t('windowsSshUacHint') }),
+                  jobNode,
+                ])
+              : null,
+            loadError === '' ? null : h('div', { key: 'load-error', className: 'mc-status error', role: 'alert', children: loadError }),
+            actionError === '' ? null : h('div', { key: 'action-error', className: 'mc-status error', role: 'alert', children: actionError }),
+          ]),
+          h('div', { key: 'foot', className: 'mc-modal-foot' }, [
+            h('button', {
+              key: 'close',
+              type: 'button',
+              className: 'mc-btn',
+              onClick: onClose,
+              children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('close') })],
+            }),
+          ]),
+        ]),
+      ])
+    }
+
     function LandropModal(props) {
       const { t, machines, onClose } = props
       const machineList = Array.isArray(machines) ? machines : []
@@ -3345,6 +3588,10 @@ window.__ModuleLoader__.load({
       .mc-status.warn { color: var(--dsw-alias-state-warn-primary); }
       .mc-status.error { color: var(--dsw-alias-state-error-primary); }
       .mc-status.ok { color: var(--dsw-alias-state-success-primary); }
+      .mc-current-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .mc-windows-aux-btn { padding: 2px 8px; gap: 5px; font-size: var(--mc-font-tiny); line-height: 1.5; color: var(--dsw-alias-brand-primary); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-2)); }
+      .mc-windows-aux-btn:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-bg-layer-2)); }
+      .mc-windows-logo { flex: none; display: block; }
       .mc-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(190px, 260px) minmax(0, 1fr); gap: 14px; padding: 0 18px 14px; }
       .mc-list-pane { border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; padding: 8px; overflow: auto; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
       .mc-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 4px; font-size: var(--mc-font-small); color: var(--dsw-alias-label-secondary); }
@@ -3510,6 +3757,16 @@ window.__ModuleLoader__.load({
       .mc-modal-body { padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
       .mc-modal-body .mc-field { background: var(--dsw-alias-bg-layer-2); }
       .mc-modal-foot { padding: 10px 16px 14px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--dsw-alias-border-l1); }
+      .mc-windows-aux-modal { width: min(560px, 100%); }
+      .mc-windows-aux-logo { display: inline-flex; align-items: center; color: var(--dsw-alias-brand-primary); }
+      .mc-aux-item { border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+      .mc-aux-item .mc-status { margin: 0; display: flex; align-items: center; gap: 6px; }
+      .mc-aux-item-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+      .mc-aux-item-info { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; min-width: 0; }
+      .mc-aux-item-title { font-size: var(--mc-font-base); font-weight: 600; }
+      .mc-aux-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-alias-label-secondary); flex: none; }
+      .mc-aux-dot.on { background: var(--dsw-alias-state-success-primary); }
+      .mc-aux-dot.warn { background: var(--dsw-alias-state-warn-primary); }
       /* 设置页纵向节奏：4px 基准，主间距 8/12/16/20；比主页面松一档，便于长文阅读 */
       .mc-settings { gap: 20px; padding: 20px 22px 26px; }
       .mc-settings-page { gap: 18px; }
@@ -4360,6 +4617,7 @@ window.__ModuleLoader__.load({
       const [keyStatusExtra, setKeyStatusExtra] = React.useState({})
       const [lanDropOpen, setLanDropOpen] = React.useState(false)
       const [lanDropReceiveOpen, setLanDropReceiveOpen] = React.useState(false)
+      const [windowsAuxOpen, setWindowsAuxOpen] = React.useState(false)
       const [drag, setDrag] = React.useState(null)
       const [settle, setSettle] = React.useState(null)
       const [localOrder, setLocalOrder] = React.useState(null)
@@ -4436,7 +4694,7 @@ window.__ModuleLoader__.load({
             cancelled || dirty === true || busy === true || detecting === true || starting !== null
             || loading === true || credentialTarget !== null || credentialBusy === true
             || credentialConfirm !== null || confirmDelete === true || serviceContext !== null
-            || remoteForm !== null || importDoc !== null || missingDialog !== null || keyPicker !== null || lanDropOpen === true || lanDropReceiveOpen === true
+            || remoteForm !== null || importDoc !== null || missingDialog !== null || keyPicker !== null || lanDropOpen === true || lanDropReceiveOpen === true || windowsAuxOpen === true
             || dragRef.current !== null || reorderPendingRef.current === true
           ) return
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
@@ -4455,7 +4713,7 @@ window.__ModuleLoader__.load({
           clearInterval(timer)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [view, dirty, isNew, busy, detecting, starting, loading, credentialTarget, credentialBusy, credentialConfirm, confirmDelete, selectedId, serviceContext, remoteForm, importDoc, missingDialog, keyPicker, lanDropOpen, lanDropReceiveOpen])
+      }, [view, dirty, isNew, busy, detecting, starting, loading, credentialTarget, credentialBusy, credentialConfirm, confirmDelete, selectedId, serviceContext, remoteForm, importDoc, missingDialog, keyPicker, lanDropOpen, lanDropReceiveOpen, windowsAuxOpen])
 
       const confirmDiscard = () => dirty !== true || window.confirm(t('discardConfirm'))
 
@@ -5564,8 +5822,18 @@ window.__ModuleLoader__.load({
             }))
           : h(React.Fragment, { key: 'machines-view' }, [
     state !== null && typeof state.currentHostname === 'string' && state.currentHostname.length > 0
-              ? h('div', { key: 'current', className: `mc-status${state.ambiguousCurrent === true ? ' warn' : ''}` }, [
+              ? h('div', { key: 'current', className: `mc-status mc-current-status${state.ambiguousCurrent === true ? ' warn' : ''}` }, [
                   h('span', { key: 'host', children: t('currentHost', { hostname: state.currentHostname }) }),
+                  state.platform === 'win32'
+                    ? h('button', {
+                        key: 'windows-aux',
+                        type: 'button',
+                        className: 'mc-btn mc-windows-aux-btn',
+                        title: t('windowsAuxButton'),
+                        onClick: () => setWindowsAuxOpen(true),
+                        children: [h(WindowsLogoIcon, { key: 'logo', size: 13 }), h('span', { key: 'label', children: t('windowsAuxButton') })],
+                      })
+                    : null,
                   state.ambiguousCurrent === true
                     ? h('span', { key: 'amb', children: ` · ${t('ambiguousCurrent', { hostname: state.currentHostname })}` })
                     : state.currentMachineId === null
@@ -5871,6 +6139,11 @@ window.__ModuleLoader__.load({
             if (busy !== true) setLanDropReceiveOpen(false)
           },
         }) : null,
+        windowsAuxOpen === true ? h(WindowsAuxModal, {
+          key: 'windows-aux-modal',
+          t,
+          onClose: () => setWindowsAuxOpen(false),
+        }) : null,
         importDoc === null ? null : h(ImportPreviewModal, {
           key: 'import-modal',
           doc: importDoc,
@@ -6009,7 +6282,7 @@ window.__ModuleLoader__.load({
       name: 'machine-context-client',
       inject: ['slots', 'locale'],
       apply,
-      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, restTops, moveInOrder, dropIndexFor, previewOffsets, ActionIcon, ToggleSwitch, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
+      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, restTops, moveInOrder, dropIndexFor, previewOffsets, ActionIcon, WindowsLogoIcon, ToggleSwitch, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, WindowsAuxModal, windowsAuxPhaseText, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
     }
     return module
   },

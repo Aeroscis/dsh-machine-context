@@ -725,3 +725,45 @@ test('landrop routes proxy state, enabled, scan, send, respond and trust', async
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('windows aux routes report status and start install through host service', async () => {
+  const calls = []
+  let snapshot = {
+    supported: true,
+    platform: 'win32',
+    ssh: { installed: false, service: 'absent', listening: false },
+    job: null,
+  }
+  const fake = {
+    status: async () => {
+      calls.push('status')
+      return snapshot
+    },
+    startSshInstall: async () => {
+      calls.push('install')
+      snapshot = { ...snapshot, job: { id: 'job-1', state: 'running', phase: 'waiting-admin' } }
+      return snapshot
+    },
+  }
+  const { dir, byPath } = setup({ windowsAux: fake })
+  try {
+    let response = await call(byPath('/windows/aux/status'), 'GET')
+    assert.equal(response.status, 200)
+    assert.equal(response.body.ok, true)
+    assert.equal(response.body.supported, true)
+    assert.equal(response.body.ssh.service, 'absent')
+    assert.equal(response.body.job, null)
+
+    response = await call(byPath('/windows/aux/ssh/install'), 'POST', {})
+    assert.equal(response.status, 200)
+    assert.equal(response.body.ok, true)
+    assert.equal(response.body.job.state, 'running')
+    assert.equal(response.body.job.phase, 'waiting-admin')
+
+    response = await call(byPath('/windows/aux/status'), 'GET')
+    assert.equal(response.body.job.state, 'running')
+    assert.deepEqual(calls, ['status', 'install', 'status'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
