@@ -79,6 +79,16 @@ test('client dictionaries cover both languages with the same keys', () => {
   })
   const { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts } = moduleExports.__test
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort())
+  assert.equal(zh.close, '关闭')
+  assert.equal(en.close, 'Close')
+  assert.match(zh.landropAcceptMerge, /合并/)
+  assert.match(zh.landropAcceptMerge, /不信任/)
+  assert.match(zh.landropAcceptTrust, /合并/)
+  assert.match(zh.landropAcceptTrust, /信任/)
+  assert.match(en.landropAcceptMerge, /merge/i)
+  assert.match(en.landropAcceptMerge, /do not trust/i)
+  assert.match(en.landropAcceptTrust, /merge/i)
+  assert.match(en.landropAcceptTrust, /trust/i)
   const empty = emptyMachine()
   assert.equal(empty.hostname, '')
   assert.equal(normalizeDraft({ name: 'A' }).name, 'A')
@@ -310,6 +320,8 @@ test('settings view, machine panel and remote modal render without throwing in s
   assert.ok(hasIconNamed(listAddButton, 'add'))
   assert.ok(hasIconNamed(findButton(credTree, 'cancel'), 'cancel'))
   assert.ok(hasIconNamed(findButton(credTree, 'save'), 'save'))
+  const receiveCloseLabel = kidsOf(findButton(landropReceiveTree, 'close')).find(child => child?.type === 'span')
+  assert.equal(receiveCloseLabel?.props?.children, '关闭')
   const newMachineTree = MachineEditor({
     draft: moduleExports.__test.emptyMachine(),
     tagsText: '',
@@ -350,4 +362,110 @@ test('settings view, machine panel and remote modal render without throwing in s
   const keyInputNode = walkTree(credentialCell).find(node => node?.props?.ariaLabel === t('fieldKeyPath'))
   assert.ok(keyInputNode)
   assert.equal(keyInputNode.props.invalid, true)
+})
+
+test('landrop incoming confirmation is portaled to document.body above the receive modal', async () => {
+  let loaded
+  const body = { nodeType: 1 }
+  const documentMock = { body, visibilityState: 'visible' }
+  vm.runInNewContext(source, {
+    window: { __ModuleLoader__: { load(definition) { loaded = definition } } },
+    document: documentMock,
+    fetch: async () => ({
+      status: 200,
+      json: async () => ({
+        ok: true,
+        state: {
+          pending: [{
+            requestId: 'req-1',
+            sender: { name: 'Other PC', hostname: 'other.local', address: '192.168.5.20', shortFingerprint: 'abcd1234' },
+            preview: { machineCount: 1, machines: [{ name: 'B', hostname: 'b.local' }], mergeMatches: [], nameConflicts: [] },
+          }],
+          lastNotice: null,
+        },
+      }),
+    }),
+    setInterval: () => 0,
+    clearInterval: () => {},
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+  })
+  const cells = []
+  let cursor = 0
+  let effects = []
+  let started = false
+  let latestTree = null
+  const render = () => {
+    cursor = 0
+    effects = []
+    latestTree = LandropIncomingOverlay({ t })
+    return latestTree
+  }
+  const reactMock = {
+    Fragment: Symbol('Fragment'),
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+    useState(initial) {
+      const index = cursor++
+      if (!(index in cells)) cells[index] = { value: typeof initial === 'function' ? initial() : initial }
+      const setValue = next => {
+        const value = typeof next === 'function' ? next(cells[index].value) : next
+        if (value === cells[index].value) return
+        cells[index].value = value
+        if (started) render()
+      }
+      return [cells[index].value, setValue]
+    },
+    useRef(initial) {
+      const index = cursor++
+      if (!(index in cells)) cells[index] = { current: initial }
+      return cells[index]
+    },
+    useEffect(callback) {
+      effects.push(callback)
+    },
+  }
+  const portals = []
+  const moduleExports = loaded.factory((name) => {
+    if (name === 'react') return reactMock
+    if (name === 'react-dom') {
+      return { createPortal: (node, container) => { const portal = { type: 'PORTAL', node, container }; portals.push(portal); return portal } }
+    }
+    throw new Error(`unexpected require ${name}`)
+  })
+  const { LandropIncomingOverlay, zh } = moduleExports.__test
+  const t = key => zh[key] ?? key
+  started = true
+  render()
+  const cleanups = effects.map(callback => callback())
+  await new Promise(resolve => setTimeout(resolve, 20))
+  for (const cleanup of cleanups) {
+    if (typeof cleanup === 'function') cleanup()
+  }
+  assert.equal(portals.length, 1)
+  assert.equal(portals[0].container, body)
+  const walk = node => {
+    if (node === null || typeof node !== 'object') return []
+    if (Array.isArray(node)) return node.flatMap(walk)
+    const kids = node.children && node.children.length > 0 ? node.children : node.props?.children
+    return [node, ...walk(kids)]
+  }
+  const textOf = node => {
+    if (typeof node === 'string' || typeof node === 'number') return String(node)
+    if (Array.isArray(node)) return node.map(textOf).join('')
+    if (node !== null && typeof node === 'object') {
+      const kids = node.children && node.children.length > 0 ? node.children : node.props?.children
+      return textOf(kids)
+    }
+    return ''
+  }
+  const nodes = walk(portals[0].node)
+  const overlay = nodes.find(node => typeof node.props?.className === 'string' && node.props.className.includes('mc-landrop-incoming-overlay'))
+  assert.ok(overlay)
+  const buttonLabels = nodes.filter(node => node.type === 'button').map(textOf)
+  assert.deepEqual(Array.from(buttonLabels), [
+    '拒绝并拉黑',
+    '拒绝',
+    '接收、合并并信任该设备（以后自动接收）',
+    '仅本次接收并合并（不信任设备）',
+  ])
 })

@@ -11,6 +11,11 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
+    let createPortal = null
+    try {
+      const reactDOM = require('react-dom')
+      if (typeof reactDOM?.createPortal === 'function') createPortal = reactDOM.createPortal.bind(reactDOM)
+    } catch { /* 宿主未提供 react-dom 时退回原位渲染 */ }
     const NS = 'machineContext'
     const PANEL_ID = 'machine-context'
     const API_BASE = '/dsh-machine-context/api'
@@ -204,6 +209,7 @@ window.__ModuleLoader__.load({
       delete: '删除',
       confirmDelete: '确认删除「{name}」',
       cancel: '取消',
+      close: '关闭',
       loading: '正在加载…',
       retry: '重试',
       noName: '未命名机器',
@@ -436,9 +442,9 @@ window.__ModuleLoader__.load({
       landropIncomingMachineNew: '新增',
       landropIncomingMachineUpdate: '更新',
       landropIncomingConflicts: '名称冲突：{list}',
-      landropIncomingHint: '接收后自动备份原数据并按主机名增量合并；不包含任何密码/私钥值。',
-      landropAcceptMerge: '接收并合并',
-      landropAcceptTrust: '接收并信任该设备',
+      landropIncomingHint: '两种接收都会先自动备份本机原数据，再把对方机器记录按主机名合并到本机（新机器新增、同主机名机器更新；不包含任何密码/私钥值）。区别只在是否信任设备：选「仅本次」不记住该设备，下次发送仍会询问；选「信任该设备」会把它加入已信任列表，以后它发来的投送自动按同样方式接收并合并。',
+      landropAcceptMerge: '仅本次接收并合并（不信任设备）',
+      landropAcceptTrust: '接收、合并并信任该设备（以后自动接收）',
       landropReject: '拒绝',
       landropRejectBlock: '拒绝并拉黑',
       landropAutoNotice: '已自动接收来自 {name} 的机器上下文（{count} 条，已合并并备份）',
@@ -633,6 +639,7 @@ window.__ModuleLoader__.load({
       delete: 'Delete',
       confirmDelete: 'Confirm delete “{name}”',
       cancel: 'Cancel',
+      close: 'Close',
       loading: 'Loading…',
       retry: 'Retry',
       noName: 'Unnamed machine',
@@ -865,9 +872,9 @@ window.__ModuleLoader__.load({
       landropIncomingMachineNew: 'new',
       landropIncomingMachineUpdate: 'update',
       landropIncomingConflicts: 'Name conflicts: {list}',
-      landropIncomingHint: 'The local data is backed up, then merged by hostname; no passwords or private keys are included.',
-      landropAcceptMerge: 'Accept and merge',
-      landropAcceptTrust: 'Accept and trust this device',
+      landropIncomingHint: 'Both accept options first back up the local data, then merge the sender’s machine records into this machine by hostname (new machines are added, machines with a matching hostname are updated; no passwords or private keys are included). The only difference is trust: “this time only” does not remember the device and asks again next time; “trust this device” adds it to the trusted list, and future drops from it are accepted and merged the same way automatically.',
+      landropAcceptMerge: 'Accept and merge this time only (do not trust)',
+      landropAcceptTrust: 'Accept, merge, and trust this device (auto-accept later)',
       landropReject: 'Reject',
       landropRejectBlock: 'Reject and block',
       landropAutoNotice: 'Auto-received machine context from {name} ({count} records; merged and backed up)',
@@ -2593,7 +2600,7 @@ window.__ModuleLoader__.load({
               className: 'mc-btn',
               disabled: busy === true,
               onClick: onClose,
-              children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('cancel') })],
+              children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('close') })],
             }),
           ]),
         ]),
@@ -3029,7 +3036,7 @@ window.__ModuleLoader__.load({
         const machines = Array.isArray(preview.machines) ? preview.machines : []
         const merges = Array.isArray(preview.mergeMatches) ? preview.mergeMatches : []
         const conflicts = Array.isArray(preview.nameConflicts) ? preview.nameConflicts : []
-        children.push(h('div', { key: 'dialog-overlay', className: 'mc-modal-overlay' }, [
+        children.push(h('div', { key: 'dialog-overlay', className: 'mc-modal-overlay mc-landrop-incoming-overlay' }, [
           h('div', { key: 'dialog', className: 'mc-modal mc-landrop-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('landropIncomingTitle') }, [
             h('div', { key: 'head', className: 'mc-modal-head' }, [
               h('h3', { key: 'title', children: t('landropIncomingTitle') }),
@@ -3093,7 +3100,9 @@ window.__ModuleLoader__.load({
         ]))
       }
       if (children.length === 0) return null
-      return h(React.Fragment, null, [h('style', { key: 'style', children: STYLE }), ...children])
+      const content = h(React.Fragment, null, [h('style', { key: 'style', children: STYLE }), ...children])
+      if (createPortal !== null && typeof document !== 'undefined' && document.body) return createPortal(content, document.body)
+      return content
     }
 
     function RemoteConnectionModal({ form, t, busy, onChange, onSubmit, onCancel }) {
@@ -3432,6 +3441,7 @@ window.__ModuleLoader__.load({
       .mc-prompt-policy-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .mc-prompt-policy-head h3 { margin: 0; }
       .mc-modal-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, .45)); }
+      .mc-modal-overlay.mc-landrop-incoming-overlay { z-index: 1300; }
       .mc-modal { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: flex; flex-direction: column; background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, .35); }
       .mc-modal-head { padding: 14px 16px 8px; display: flex; align-items: center; gap: 8px; }
       .mc-modal-head h3 { margin: 0; font-size: var(--mc-font-subtitle); font-weight: 600; }
