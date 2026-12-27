@@ -27,6 +27,7 @@ window.__ModuleLoader__.load({
       title: '机器上下文',
       subtitle: '管理整个环境中各台机器的硬件、存储与使用规则',
       machines: '机器',
+      dragSort: '拖动调整顺序',
       refresh: '刷新',
       add: '新建',
       initLocal: '以本机信息初始化记录',
@@ -228,6 +229,7 @@ window.__ModuleLoader__.load({
       errorLoad: '读取机器上下文失败',
       errorSave: '保存失败',
       errorDelete: '删除失败',
+      errorReorder: '调整顺序失败',
       nameRequired: '机器名不能为空',
       discardConfirm: '当前机器有未保存的修改，确定放弃？',
       currentHostnameUnavailable: '当前主机名不可用，无法填入',
@@ -457,6 +459,7 @@ window.__ModuleLoader__.load({
       title: 'Machine context',
       subtitle: 'Manage each machine’s hardware, storage, and usage rules across the environment',
       machines: 'Machines',
+      dragSort: 'Drag to reorder',
       refresh: 'Refresh',
       add: 'New',
       initLocal: 'Initialize record from this machine',
@@ -658,6 +661,7 @@ window.__ModuleLoader__.load({
       errorLoad: 'Failed to load machine context',
       errorSave: 'Save failed',
       errorDelete: 'Delete failed',
+      errorReorder: 'Reorder failed',
       nameRequired: 'Machine name is required',
       discardConfirm: 'You have unsaved changes. Discard them?',
       currentHostnameUnavailable: 'Current hostname is unavailable',
@@ -886,6 +890,50 @@ window.__ModuleLoader__.load({
       if (vars === undefined || vars === null) return template
       return template.replace(/\{(\w+)\}/gu, (whole, key) =>
         Object.prototype.hasOwnProperty.call(vars, key) ? String(vars[key]) : whole)
+    }
+
+    // 拖动排序几何（与 workspace-manager / run-deck 的按钮拖动同一套）：
+    // 被拖行跟指针走，其余行按 previewOffsets 带过渡让位，落点只由实测行高、行距和指针位移决定。
+    function restTops(heights, gap) {
+      const tops = []
+      let y = 0
+      for (const height of heights) {
+        tops.push(y)
+        y += height + gap
+      }
+      return tops
+    }
+
+    function moveInOrder(list, from, to) {
+      const next = [...list]
+      if (from === to || from < 0 || from >= next.length) return next
+      const moved = next.splice(from, 1)[0]
+      if (moved === undefined) return next
+      next.splice(to, 0, moved)
+      return next
+    }
+
+    function dropIndexFor(heights, gap, from, dy) {
+      if (from < 0 || from >= heights.length) return Math.max(0, from)
+      const tops = restTops(heights, gap)
+      const center = (tops[from] ?? 0) + (heights[from] ?? 0) / 2 + dy
+      let to = 0
+      for (let index = 0; index < heights.length; index += 1) {
+        if (index === from) continue
+        if ((tops[index] ?? 0) + (heights[index] ?? 0) / 2 < center) to += 1
+      }
+      return to
+    }
+
+    function previewOffsets(heights, gap, from, to) {
+      const tops = restTops(heights, gap)
+      const offsets = heights.map(() => 0)
+      let y = tops[0] ?? 0
+      for (const id of moveInOrder(heights.map((_, index) => index), from, to)) {
+        offsets[id] = y - (tops[id] ?? 0)
+        y += (heights[id] ?? 0) + gap
+      }
+      return offsets
     }
 
     function makeTranslate(t) {
@@ -1264,6 +1312,13 @@ window.__ModuleLoader__.load({
         return h('svg', common, [
           h('path', { key: 'arrow', d: 'M10 3v9M6.5 8.5L10 12l3.5-3.5' }),
           h('path', { key: 'tray', d: 'M4 13.5V16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2.5' }),
+        ])
+      }
+      if (name === 'grip') {
+        return h('svg', common, [
+          h('path', { key: 'l1', d: 'M4 5h12' }),
+          h('path', { key: 'l2', d: 'M4 10h12' }),
+          h('path', { key: 'l3', d: 'M4 15h12' }),
         ])
       }
       return null
@@ -3303,6 +3358,13 @@ window.__ModuleLoader__.load({
       .mc-machine-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .mc-machine-host { font-size: var(--mc-font-tiny); color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .mc-tree-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .mc-tree-item.mc-tree-itemDragging { position: relative; z-index: 3; opacity: 1; cursor: grabbing; border-radius: 8px; background: var(--dsw-alias-bg-layer-2); box-shadow: 0 0 0 1px var(--dsw-alias-border-l3), 0 10px 26px rgba(0, 0, 0, .32); }
+      .mc-tree-itemDragging .mc-drag-grip { cursor: grabbing; }
+      .mc-tree-itemShift { transition: transform 180ms cubic-bezier(.2, 0, 0, 1); }
+      .mc-tree-itemSettle { transition: transform 160ms cubic-bezier(.2, 0, 0, 1); }
+      .mc-drag-grip { align-self: center; width: 18px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); opacity: .5; cursor: grab; touch-action: none; }
+      .mc-drag-grip:hover { opacity: 1; background: var(--dsw-alias-border-l1); color: var(--dsw-alias-label-primary); }
+      .mc-drag-grip:active { cursor: grabbing; }
       .mc-tree-row { display: flex; align-items: stretch; gap: 2px; min-width: 0; }
       .mc-tree-toggle { border: none; background: none; color: var(--dsw-alias-label-secondary); cursor: pointer; font: inherit; font-size: var(--mc-font-tiny); width: 18px; flex: none; padding: 0; border-radius: 6px; }
       .mc-tree-toggle:hover { background: var(--dsw-alias-bg-layer-2); }
@@ -3343,7 +3405,7 @@ window.__ModuleLoader__.load({
       .mc-btn:disabled { opacity: .5; cursor: default; }
       .mc-link-btn { border: none; background: none; padding: 0; color: var(--dsw-alias-brand-primary); font: inherit; font-size: var(--mc-font-small); cursor: pointer; }
       .mc-link-btn:disabled { opacity: .5; cursor: default; }
-      .mc-btn:focus-visible, .mc-link-btn:focus-visible, .mc-add-row:focus-visible, .mc-machine-row:focus-visible, .mc-tree-toggle:focus-visible, .mc-service-child:focus-visible, .mc-tree-add:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+      .mc-btn:focus-visible, .mc-link-btn:focus-visible, .mc-add-row:focus-visible, .mc-machine-row:focus-visible, .mc-tree-toggle:focus-visible, .mc-drag-grip:focus-visible, .mc-service-child:focus-visible, .mc-tree-add:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
       .mc-section { margin: 0 0 14px; padding: 0 0 12px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
       .mc-section:last-of-type { border-bottom: none; }
       .mc-section h3 { margin: 0 0 8px; font-size: var(--mc-font-heading); font-weight: 600; color: var(--dsw-alias-label-secondary); }
@@ -4298,10 +4360,27 @@ window.__ModuleLoader__.load({
       const [keyStatusExtra, setKeyStatusExtra] = React.useState({})
       const [lanDropOpen, setLanDropOpen] = React.useState(false)
       const [lanDropReceiveOpen, setLanDropReceiveOpen] = React.useState(false)
+      const [drag, setDrag] = React.useState(null)
+      const [settle, setSettle] = React.useState(null)
+      const [localOrder, setLocalOrder] = React.useState(null)
+      const listPaneRef = React.useRef(null)
+      const dragRef = React.useRef(null)
+      const pointerY = React.useRef(0)
+      const settleTimer = React.useRef(undefined)
+      const stopDragRef = React.useRef(null)
+      const reorderPendingRef = React.useRef(false)
       const effectiveKeyStatus = {
         ...(state?.keyStatus !== null && typeof state?.keyStatus === 'object' ? state.keyStatus : {}),
         ...keyStatusExtra,
       }
+
+      React.useEffect(
+        () => () => {
+          stopDragRef.current?.()
+          if (settleTimer.current !== undefined) clearTimeout(settleTimer.current)
+        },
+        [],
+      )
 
       const loadMachine = React.useCallback(machine => {
         setCredentialTarget(null)
@@ -4358,11 +4437,12 @@ window.__ModuleLoader__.load({
             || loading === true || credentialTarget !== null || credentialBusy === true
             || credentialConfirm !== null || confirmDelete === true || serviceContext !== null
             || remoteForm !== null || importDoc !== null || missingDialog !== null || keyPicker !== null || lanDropOpen === true || lanDropReceiveOpen === true
+            || dragRef.current !== null || reorderPendingRef.current === true
           ) return
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
           try {
             const payload = await apiGet('/state')
-            if (cancelled) return
+            if (cancelled || dragRef.current !== null || reorderPendingRef.current === true) return
             setState(payload.state)
             loadMachine(chooseMachine(payload.state, selectedId))
           } catch {
@@ -5113,7 +5193,11 @@ window.__ModuleLoader__.load({
         refresh(selectedId ?? draft?.id).catch(() => {})
       }
 
-      const machines = state?.machines ?? []
+      const storedMachines = state?.machines ?? []
+      const storedById = new Map(storedMachines.map(machine => [machine.id, machine]))
+      const machines = localOrder === null
+        ? storedMachines
+        : localOrder.map(id => storedById.get(id)).filter(machine => machine !== undefined)
       const currentMachineId = state?.currentMachineId ?? null
       const landropReceiveOn = state?.landrop?.enabled === true
       const draftMissingRefs = collectMissingCredentialRefs(draft, state)
@@ -5225,6 +5309,227 @@ window.__ModuleLoader__.load({
         })
       }
 
+      const persistOrder = async desired => {
+        setError(null)
+        setNotice(null)
+        try {
+          const response = await apiPost('/reorder', { ids: desired })
+          if (response?.state && typeof response.state === 'object') setState(response.state)
+        } catch (cause) {
+          setSettle(null)
+          setError(`${t('errorReorder')}：${String(cause?.message ?? cause)}`)
+        } finally {
+          reorderPendingRef.current = false
+          setLocalOrder(null)
+        }
+      }
+
+      const moveByKeyboard = (machineId, direction) => {
+        if (busy === true || detecting === true || starting !== null || loadFailed === true) return
+        if (dragRef.current !== null || reorderPendingRef.current === true) return
+        const ids = machines.map(machine => machine.id)
+        const from = ids.indexOf(machineId)
+        if (from < 0) return
+        const to = direction === 'up' ? from - 1 : from + 1
+        if (to < 0 || to >= ids.length) return
+        const desired = moveInOrder(ids, from, to)
+        reorderPendingRef.current = true
+        setSettle(null)
+        setLocalOrder(desired)
+        void persistOrder(desired)
+      }
+
+      // 左侧机器列表的拖动排序（指针事件，与 workspace-manager / run-deck 的按钮拖动一致）：
+      // 被拖机器连同展开的服务一起跟指针走，其余机器用 previewOffsets 带过渡让位，
+      // 松手后先按落点重排并做 FLIP 落位动画，再把新顺序写回宿主。
+      const beginDrag = (event, index) => {
+        if (busy === true || detecting === true || starting !== null || loadFailed === true) return
+        if (dragRef.current !== null || reorderPendingRef.current === true) return
+        if (event.pointerType === 'mouse' && event.button !== 0) return
+        const list = listPaneRef.current
+        if (!list) return
+        const nodes = Array.from(list.querySelectorAll('[data-mc-machine-id]'))
+        if (nodes.length === 0 || nodes.length !== machines.length) return
+
+        // 上一次落位动画可能还在平移某一行；测量前先清掉，避免带 transform 的矩形把几何算歪。
+        if (settle !== null) {
+          const settlingNode = nodes.find(node => node.getAttribute('data-mc-machine-id') === settle.id)
+          if (settlingNode) {
+            settlingNode.style.transition = 'none'
+            settlingNode.style.transform = ''
+            void settlingNode.getBoundingClientRect()
+            settlingNode.style.transition = ''
+          }
+        }
+        const listRect = list.getBoundingClientRect()
+        const rects = nodes.map(node => node.getBoundingClientRect())
+        const heights = rects.map(rect => rect.height)
+        const tops = rects.map(rect => rect.top - listRect.top + list.scrollTop)
+        const gap = heights.length > 1 ? Math.max(0, (tops[1] ?? 0) - (tops[0] ?? 0) - (heights[0] ?? 0)) : 0
+        const top = tops[index] ?? 0
+        const height = heights[index] ?? 0
+        const lastTop = tops[heights.length - 1] ?? 0
+        const lastHeight = heights[heights.length - 1] ?? 0
+        const startY = event.clientY - listRect.top + list.scrollTop
+        const grip = event.currentTarget
+        const pointerId = event.pointerId
+        const previousUserSelect = document.body.style.userSelect
+        const previousCursor = document.body.style.cursor
+
+        event.preventDefault()
+        try {
+          grip.setPointerCapture(pointerId)
+        } catch {
+          /* 拿不到指针捕获时，window 上的监听仍然能收到 move/up */
+        }
+
+        pointerY.current = event.clientY
+        const initial = {
+          id: machines[index].id,
+          from: index,
+          pointerId,
+          startY,
+          dy: 0,
+          to: index,
+          offsets: previewOffsets(heights, gap, index, index),
+          heights,
+          gap,
+          min: -top,
+          // +1px：指针贴到底时被拖行中心会和最后一行的中心打平，严格小于判断会差一格。
+          max: lastTop + lastHeight - (top + height) + 1,
+        }
+        dragRef.current = initial
+        if (settleTimer.current !== undefined) clearTimeout(settleTimer.current)
+        settleTimer.current = undefined
+        setSettle(null)
+        setLocalOrder(null)
+        setDrag(initial)
+        document.body.style.userSelect = 'none'
+        document.body.style.cursor = 'grabbing'
+
+        let frame
+        const cleanup = () => {
+          stopDragRef.current = null
+          window.removeEventListener('pointermove', onMove)
+          window.removeEventListener('pointerup', onUp)
+          window.removeEventListener('pointercancel', onCancel)
+          window.removeEventListener('keydown', onKeyDown)
+          if (frame !== undefined) cancelAnimationFrame(frame)
+          frame = undefined
+          document.body.style.userSelect = previousUserSelect
+          document.body.style.cursor = previousCursor
+          try {
+            grip.releasePointerCapture(pointerId)
+          } catch {
+            /* 指针捕获可能已经释放 */
+          }
+        }
+
+        const syncDrag = () => {
+          const current = dragRef.current
+          if (!current) return
+          const box = listPaneRef.current
+          if (!box) return
+          const boxRect = box.getBoundingClientRect()
+          const contentY = pointerY.current - boxRect.top + box.scrollTop
+          const dy = Math.min(current.max, Math.max(current.min, contentY - current.startY))
+          const to = dropIndexFor(current.heights, current.gap, current.from, dy)
+          if (dy === current.dy && to === current.to) return
+          const next = {
+            ...current,
+            dy,
+            to,
+            offsets: to === current.to
+              ? current.offsets
+              : previewOffsets(current.heights, current.gap, current.from, to),
+          }
+          dragRef.current = next
+          setDrag(next)
+        }
+
+        const tick = () => {
+          frame = undefined
+          if (!dragRef.current) return
+          const box = listPaneRef.current
+          if (box) {
+            const rect = box.getBoundingClientRect()
+            const speed = 10
+            if (pointerY.current < rect.top + 26) {
+              box.scrollTop = Math.max(0, box.scrollTop - speed)
+            } else if (pointerY.current > rect.bottom - 26) {
+              const max = Math.max(0, box.scrollHeight - box.clientHeight)
+              box.scrollTop = Math.min(max, box.scrollTop + speed)
+            }
+            syncDrag()
+          }
+          frame = requestAnimationFrame(tick)
+        }
+
+        const onMove = moveEvent => {
+          const current = dragRef.current
+          if (!current || moveEvent.pointerId !== current.pointerId) return
+          pointerY.current = moveEvent.clientY
+          if (moveEvent.cancelable) moveEvent.preventDefault()
+          syncDrag()
+        }
+
+        const finish = commit => {
+          const current = dragRef.current
+          if (!current) return
+          cleanup()
+          dragRef.current = null
+          // 松手这一刻再按最新指针位置算一次落点，不信任上一帧渲染的状态。
+          let dy = current.dy
+          let to = current.to
+          const box = listPaneRef.current
+          if (commit && box) {
+            const boxRect = box.getBoundingClientRect()
+            const contentY = pointerY.current - boxRect.top + box.scrollTop
+            dy = Math.min(current.max, Math.max(current.min, contentY - current.startY))
+            to = dropIndexFor(current.heights, current.gap, current.from, dy)
+          }
+          setDrag(null)
+          if (!commit || to === current.from) return
+
+          const desired = moveInOrder(machines.map(machine => machine.id), current.from, to)
+          const offsets = previewOffsets(current.heights, current.gap, current.from, to)
+          // 先把新顺序落到本地并重排 DOM，再补偿被拖行的布局跳变，下一帧把补偿滑回 0（FLIP）。
+          reorderPendingRef.current = true
+          setLocalOrder(desired)
+          setSettle({ id: current.id, dy: dy - (offsets[current.from] ?? 0) })
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+              setSettle(value => (value === null ? value : { ...value, dy: 0 }))
+            })
+          })
+          if (settleTimer.current !== undefined) clearTimeout(settleTimer.current)
+          settleTimer.current = setTimeout(() => setSettle(null), 240)
+          void persistOrder(desired)
+        }
+
+        const onUp = upEvent => {
+          const current = dragRef.current
+          if (!current || upEvent.pointerId !== current.pointerId) return
+          pointerY.current = upEvent.clientY
+          finish(true)
+        }
+
+        const onCancel = () => finish(false)
+
+        const onKeyDown = keyEvent => {
+          if (keyEvent.key !== 'Escape') return
+          keyEvent.preventDefault()
+          finish(false)
+        }
+
+        stopDragRef.current = () => finish(false)
+        window.addEventListener('pointermove', onMove)
+        window.addEventListener('pointerup', onUp)
+        window.addEventListener('pointercancel', onCancel)
+        window.addEventListener('keydown', onKeyDown)
+        frame = requestAnimationFrame(tick)
+      }
+
       return h('div', { className: 'mc-panel' }, [
         h('style', { key: 'style', children: STYLE }),
         h('div', { key: 'head', className: 'mc-head' }, [
@@ -5277,7 +5582,7 @@ window.__ModuleLoader__.load({
               : h('div', { key: 'notice', className: 'mc-status ok', role: 'status', children: notice }),
 
             h('div', { key: 'body', className: 'mc-body' }, [
-              h('aside', { key: 'list', className: 'mc-list-pane' }, [
+              h('aside', { key: 'list', className: 'mc-list-pane', ref: listPaneRef }, [
                 h('div', { key: 'transfer-actions', className: 'mc-list-top-actions' }, [
                   h('div', { key: 'io-row', className: 'mc-list-action-row' }, [
                     h('button', {
@@ -5377,11 +5682,45 @@ window.__ModuleLoader__.load({
                   ? (isNew === true
                       ? null
                       : h('div', { key: 'empty-list', className: 'mc-empty-list', children: loading === true ? t('loading') : t('emptyList') }))
-                  : machines.map(machine => {
+                  : machines.map((machine, index) => {
                       const machineServices = Array.isArray(machine.services) ? machine.services : []
                       const isExpanded = expanded[machine.id] === true
-                      return h('div', { key: machine.id, className: 'mc-tree-item' }, [
+                      const dragging = drag !== null && drag.id === machine.id
+                      const settling = settle !== null && settle.id === machine.id
+                      const transform = dragging
+                        ? `translateY(${drag.dy}px)`
+                        : drag !== null
+                          ? `translateY(${drag.offsets[index] ?? 0}px)`
+                          : settling
+                            ? `translateY(${settle.dy}px)`
+                            : null
+                      const itemClass = [
+                        'mc-tree-item',
+                        dragging ? 'mc-tree-itemDragging' : '',
+                        drag !== null && !dragging ? 'mc-tree-itemShift' : '',
+                        settling ? 'mc-tree-itemSettle' : '',
+                      ].filter(Boolean).join(' ')
+                      return h('div', {
+                        key: machine.id,
+                        className: itemClass,
+                        'data-mc-machine-id': machine.id,
+                        style: transform === null ? undefined : { transform },
+                      }, [
                         h('div', { key: 'row', className: 'mc-tree-row' }, [
+                          h('button', {
+                            key: 'grip',
+                            type: 'button',
+                            className: 'mc-drag-grip',
+                            title: t('dragSort'),
+                            'aria-label': t('dragSort'),
+                            onPointerDown: event => beginDrag(event, index),
+                            onKeyDown: event => {
+                              if (dragRef.current !== null) return
+                              if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+                              event.preventDefault()
+                              moveByKeyboard(machine.id, event.key === 'ArrowUp' ? 'up' : 'down')
+                            },
+                          }, [h(ActionIcon, { key: 'icon', name: 'grip' })]),
                           h('button', {
                             key: 'toggle',
                             type: 'button',
@@ -5670,7 +6009,7 @@ window.__ModuleLoader__.load({
       name: 'machine-context-client',
       inject: ['slots', 'locale'],
       apply,
-      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, ActionIcon, ToggleSwitch, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
+      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, restTops, moveInOrder, dropIndexFor, previewOffsets, ActionIcon, ToggleSwitch, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
     }
     return module
   },

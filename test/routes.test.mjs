@@ -208,6 +208,38 @@ test('credential routes store and clear values through the credential service on
   }
 })
 
+test('reorder route persists machine order and returns the updated state', async () => {
+  const { dir, byPath, store } = setup()
+  try {
+    const a = store.upsert({ name: 'A', hostname: 'a-host' })
+    const b = store.upsert({ name: 'B', hostname: 'b-host' })
+    const c = store.upsert({ name: 'C', hostname: 'c-host' })
+
+    let response = await call(byPath('/reorder'), 'POST', { ids: [c.id, a.id, b.id] })
+    assert.equal(response.status, 200)
+    assert.equal(response.body.ok, true)
+    assert.deepEqual(response.body.order, [c.id, a.id, b.id])
+    assert.deepEqual(response.body.state.machines.map(machine => machine.id), [c.id, a.id, b.id])
+    assert.deepEqual(store.read().machines.map(machine => machine.id), [c.id, a.id, b.id])
+
+    response = await call(byPath('/state'), 'GET')
+    assert.deepEqual(response.body.state.machines.map(machine => machine.name), ['C', 'A', 'B'])
+
+    response = await call(byPath('/reorder'), 'POST', { ids: [a.id, a.id] })
+    assert.equal(response.body.ok, false)
+    assert.equal(response.body.code, 'invalid-input')
+    response = await call(byPath('/reorder'), 'POST', { ids: ['missing'] })
+    assert.equal(response.body.ok, false)
+    assert.equal(response.body.code, 'not-found')
+    response = await call(byPath('/reorder'), 'POST', {})
+    assert.equal(response.body.ok, false)
+    assert.equal(response.body.code, 'invalid-input')
+    assert.deepEqual(store.read().machines.map(machine => machine.id), [c.id, a.id, b.id])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('detect route returns local facts', async () => {
   const { dir, byPath } = setup()
   try {

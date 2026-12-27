@@ -81,6 +81,10 @@ test('client dictionaries cover both languages with the same keys', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort())
   assert.equal(zh.close, '关闭')
   assert.equal(en.close, 'Close')
+  assert.equal(zh.dragSort, '拖动调整顺序')
+  assert.equal(en.dragSort, 'Drag to reorder')
+  assert.equal(zh.errorReorder, '调整顺序失败')
+  assert.equal(en.errorReorder, 'Reorder failed')
   assert.equal(zh.landropAcceptMerge, '接收')
   assert.equal(zh.landropAcceptTrust, '接收并信任')
   assert.equal(en.landropAcceptMerge, 'Accept')
@@ -306,6 +310,7 @@ test('settings view, machine panel and remote modal render without throwing in s
   }
   assert.ok(ActionIcon({ name: 'add' })?.type === 'svg')
   assert.ok(ActionIcon({ name: 'cancel' })?.type === 'svg')
+  assert.ok(ActionIcon({ name: 'grip' })?.type === 'svg')
   const listAddButton = (function walk(node) {
     if (node === null || typeof node !== 'object') return null
     if (node.type === 'button' && node.props?.key === 'add' && node.props?.className === 'mc-btn') return node
@@ -466,4 +471,155 @@ test('landrop incoming confirmation is portaled to document.body above the recei
     '接收并信任',
     '接收',
   ])
+})
+
+test('machine list drag-sort geometry follows measured rows and pointer delta', () => {
+  let loaded
+  vm.runInNewContext(source, {
+    window: { __ModuleLoader__: { load(definition) { loaded = definition } } },
+    fetch: async () => { throw new Error('not used in this test') },
+  })
+  const moduleExports = loaded.factory((name) => {
+    if (name === 'react') return { createElement: () => null }
+    throw new Error(`unexpected require ${name}`)
+  })
+  const { restTops, moveInOrder, dropIndexFor, previewOffsets } = moduleExports.__test
+  const eq = (actual, expected) => assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected)
+  eq(restTops([30, 30, 30], 0), [0, 30, 60])
+  eq(moveInOrder(['a', 'b', 'c'], 0, 2), ['b', 'c', 'a'])
+  eq(moveInOrder(['a', 'b', 'c'], 2, 0), ['c', 'a', 'b'])
+  eq(moveInOrder(['a', 'b', 'c'], 1, 1), ['a', 'b', 'c'])
+
+  const heights = [30, 30, 30]
+  assert.equal(dropIndexFor(heights, 0, 0, 0), 0)
+  assert.equal(dropIndexFor(heights, 0, 0, 16), 0)
+  assert.equal(dropIndexFor(heights, 0, 0, 31), 1)
+  assert.equal(dropIndexFor(heights, 0, 0, 61), 2)
+  assert.equal(dropIndexFor(heights, 0, 2, -31), 1)
+  assert.equal(dropIndexFor(heights, 0, 2, -61), 0)
+  // 底部夹取多给 1px，抵消「中心刚好打平」的严格小于判断，让最后一位可达。
+  assert.equal(dropIndexFor(heights, 0, 0, 60), 1)
+  assert.equal(dropIndexFor(heights, 0, 0, 61), 2)
+
+  eq(previewOffsets(heights, 0, 0, 0), [0, 0, 0])
+  eq(previewOffsets(heights, 0, 0, 1), [30, -30, 0])
+  eq(previewOffsets(heights, 0, 0, 2), [60, -30, -30])
+  eq(previewOffsets(heights, 0, 2, 0), [30, 30, -60])
+
+  // 展开服务的机器行高度不同，其余行也让出等高位置。
+  const uneven = [20, 40, 30]
+  assert.equal(dropIndexFor(uneven, 0, 1, 40), 2)
+  eq(previewOffsets(uneven, 0, 1, 2), [0, 30, -40])
+})
+
+test('machine panel renders drag grips and persists keyboard reorder through /reorder', async () => {
+  let loaded
+  const storedMachines = [
+    { id: 'm1', name: 'Alpha', hostname: 'alpha.local', services: [], access: [], tags: [], custom: [] },
+    { id: 'm2', name: 'Beta', hostname: 'beta.local', services: [], access: [], tags: [], custom: [] },
+  ]
+  let serverState = {
+    dataFile: 'machines.json',
+    currentHostname: 'alpha.local',
+    currentMachineId: 'm1',
+    ambiguousCurrent: false,
+    machines: storedMachines,
+    authStatus: {},
+    keyStatus: {},
+    landrop: { enabled: false, listening: false, listenError: '' },
+  }
+  const calls = []
+  const jsonResponse = payload => ({ status: 200, json: async () => payload })
+  vm.runInNewContext(source, {
+    window: { __ModuleLoader__: { load(definition) { loaded = definition } } },
+    document: { visibilityState: 'visible' },
+    fetch: async (url, init) => {
+      calls.push({ url, init })
+      if (String(url).endsWith('/state')) return jsonResponse({ ok: true, state: serverState })
+      if (String(url).endsWith('/reorder')) {
+        const order = JSON.parse(init.body).ids
+        const byId = new Map(serverState.machines.map(machine => [machine.id, machine]))
+        serverState = { ...serverState, machines: order.map(id => byId.get(id)).filter(Boolean) }
+        return jsonResponse({ ok: true, order, state: serverState })
+      }
+      throw new Error(`unexpected request ${url}`)
+    },
+    setInterval: () => 0,
+    clearInterval: () => {},
+  })
+  const cells = []
+  let cursor = 0
+  let effects = []
+  let started = false
+  let latestTree = null
+  const render = () => {
+    cursor = 0
+    effects = []
+    latestTree = MachineContextPanel({ t, localeCode: 'zh', openSession: () => {} })
+    return latestTree
+  }
+  const reactMock = {
+    Fragment: Symbol('Fragment'),
+    createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+    useState(initial) {
+      const index = cursor++
+      if (!(index in cells)) cells[index] = { value: typeof initial === 'function' ? initial() : initial }
+      const setValue = next => {
+        const value = typeof next === 'function' ? next(cells[index].value) : next
+        if (value === cells[index].value) return
+        cells[index].value = value
+        if (started) render()
+      }
+      return [cells[index].value, setValue]
+    },
+    useRef(initial) {
+      const index = cursor++
+      if (!(index in cells)) cells[index] = { current: initial }
+      return cells[index]
+    },
+    useCallback(callback) {
+      return callback
+    },
+    useEffect(callback) {
+      effects.push(callback)
+    },
+  }
+  const moduleExports = loaded.factory((name) => {
+    if (name === 'react') return reactMock
+    throw new Error(`unexpected require ${name}`)
+  })
+  const { MachineContextPanel, zh } = moduleExports.__test
+  const t = key => zh[key] ?? key
+  const walk = node => {
+    if (node === null || typeof node !== 'object') return []
+    if (Array.isArray(node)) return node.flatMap(walk)
+    const kids = node.children && node.children.length > 0 ? node.children : node.props?.children
+    return [node, ...walk(kids)]
+  }
+  started = true
+  render()
+  const cleanups = effects.map(callback => callback())
+  await new Promise(resolve => setTimeout(resolve, 20))
+
+  const itemIds = () => walk(latestTree)
+    .filter(node => typeof node.props?.['data-mc-machine-id'] === 'string')
+    .map(node => node.props['data-mc-machine-id'])
+  assert.deepEqual(itemIds(), ['m1', 'm2'])
+  const grips = walk(latestTree).filter(node => node.type === 'button' && node.props?.className === 'mc-drag-grip')
+  assert.equal(grips.length, 2)
+  assert.equal(grips[0].props.title, '拖动调整顺序')
+  assert.equal(typeof grips[0].props.onPointerDown, 'function')
+
+  let prevented = false
+  grips[0].props.onKeyDown({ key: 'ArrowDown', preventDefault() { prevented = true } })
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(prevented, true)
+  const reorderCall = calls.find(call => String(call.url).endsWith('/reorder'))
+  assert.ok(reorderCall)
+  assert.deepEqual(JSON.parse(reorderCall.init.body), { ids: ['m2', 'm1'] })
+  assert.deepEqual(itemIds(), ['m2', 'm1'])
+  assert.deepEqual(serverState.machines.map(machine => machine.id), ['m2', 'm1'])
+  for (const cleanup of cleanups) {
+    if (typeof cleanup === 'function') cleanup()
+  }
 })
