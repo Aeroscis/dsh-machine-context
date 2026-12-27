@@ -81,14 +81,12 @@ test('client dictionaries cover both languages with the same keys', () => {
   assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort())
   assert.equal(zh.close, '关闭')
   assert.equal(en.close, 'Close')
-  assert.match(zh.landropAcceptMerge, /合并/)
-  assert.match(zh.landropAcceptMerge, /不信任/)
-  assert.match(zh.landropAcceptTrust, /合并/)
-  assert.match(zh.landropAcceptTrust, /信任/)
-  assert.match(en.landropAcceptMerge, /merge/i)
-  assert.match(en.landropAcceptMerge, /do not trust/i)
-  assert.match(en.landropAcceptTrust, /merge/i)
-  assert.match(en.landropAcceptTrust, /trust/i)
+  assert.equal(zh.landropAcceptMerge, '接收')
+  assert.equal(zh.landropAcceptTrust, '接收并信任')
+  assert.equal(en.landropAcceptMerge, 'Accept')
+  assert.equal(en.landropAcceptTrust, 'Accept and trust')
+  assert.match(zh.landropIncomingHint, /按主机名合并/)
+  assert.match(zh.landropIncomingHint, /区别只在是否信任/)
   const empty = emptyMachine()
   assert.equal(empty.hostname, '')
   assert.equal(normalizeDraft({ name: 'A' }).name, 'A')
@@ -465,7 +463,7 @@ test('landrop incoming confirmation is portaled to document.body above the recei
   assert.deepEqual(Array.from(buttonLabels), [
     '拒绝并拉黑',
     '拒绝',
-    '接收、合并并信任该设备（以后自动接收）',
-    '仅本次接收并合并（不信任设备）',
+    '接收并信任',
+    '接收',
   ])
 })
