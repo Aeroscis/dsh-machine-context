@@ -10,6 +10,7 @@ import {
   resolveDefaultWorkspace,
   startMachineContextSession,
   tryRenameSession,
+  workspaceMainDirectory,
 } from '../lib/session-flow.js'
 
 function createMockContext(options = {}) {
@@ -19,7 +20,18 @@ function createMockContext(options = {}) {
     selected: [],
     renamed: [],
   }
-  const workspace = { id: 'w-default', path: '/tmp/default-workspace', title: 'default-workspace' }
+  const legacy = options.legacy === true
+  // DSH 0.4（workspace 存储 v3）：Workspace 实体只带 defaultEnvironmentId，目录从环境里读。
+  const workspace = legacy
+    ? { id: 'w-default', path: '/tmp/default-workspace', title: 'default-workspace' }
+    : { id: 'w-default', defaultEnvironmentId: 'env-default', title: 'default-workspace' }
+  const environmentDirectories = new Map([['env-default', '/tmp/default-workspace']])
+  const environments = {
+    mainDirectory(environmentId) {
+      if (!environmentDirectories.has(environmentId)) throw new Error(`unknown environment ${environmentId}`)
+      return environmentDirectories.get(environmentId)
+    },
+  }
   const agent = {
     model: { select(selection) { state.selected.push(selection) } },
     followup(message) { state.sent.push(message) },
@@ -31,9 +43,11 @@ function createMockContext(options = {}) {
           list: () => options.workspaces ?? [workspace],
           get: id => id === workspace.id ? workspace : undefined,
           create: async () => workspace,
+          ...(legacy ? {} : { environments }),
         }
       }
       if (name === 'workspaceController') {
+        if (legacy) return undefined
         return {
           initializeDefault: async () => options.defaultWorkspace === false
             ? undefined
@@ -72,6 +86,30 @@ test('resolveDefaultWorkspace prefers initializeDefault then falls back to works
   assert.equal(fallbackWorkspace.id, 'w-default')
 })
 
+test('workspaceMainDirectory reads the default environment on v3 workspaces and falls back to workspace.path on old hosts', () => {
+  const calls = []
+  const registry = {
+    environments: {
+      mainDirectory(id) {
+        calls.push(id)
+        return '/tmp/from-environment'
+      },
+    },
+  }
+  const v3Workspace = { id: 'w-v3', defaultEnvironmentId: 'env-1', title: 'demo' }
+  assert.equal('path' in v3Workspace, false)
+  assert.equal(workspaceMainDirectory(registry, v3Workspace), '/tmp/from-environment')
+  assert.deepEqual(calls, ['env-1'])
+
+  const oldWorkspace = { id: 'w-old', path: '/tmp/legacy-workspace', title: 'legacy' }
+  assert.equal(workspaceMainDirectory({ list: () => [oldWorkspace], get: () => oldWorkspace }, oldWorkspace), '/tmp/legacy-workspace')
+  assert.equal(workspaceMainDirectory(undefined, oldWorkspace), '/tmp/legacy-workspace')
+
+  const throwingRegistry = { environments: { mainDirectory() { throw new Error('unknown environment') } } }
+  assert.equal(workspaceMainDirectory(throwingRegistry, { id: 'w-broken', defaultEnvironmentId: 'env-missing' }), '')
+  assert.equal(workspaceMainDirectory(registry, undefined), '')
+})
+
 test('startMachineContextSession creates a session, queues injected instructions, and sends greeting', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'mc-flow-'))
   try {
@@ -85,6 +123,7 @@ test('startMachineContextSession creates a session, queues injected instructions
     })
     assert.equal(result.sessionId, 'session-flow-1')
     assert.equal(result.workspaceId, 'w-default')
+    assert.equal(result.workspacePath, '/tmp/default-workspace')
     assert.equal(state.created[0].workspaceId, 'w-default')
     const pending = pendingPrompts.get('session-flow-1')
     assert.ok(pending)
@@ -106,6 +145,25 @@ test('startMachineContextSession creates a session, queues injected instructions
     assert.equal(second.sessionId, 'session-flow-1')
     assert.deepEqual(state.selected, [{ provider: 'custom-p', model: 'custom-m' }])
     assert.match(pendingPrompts.get('session-flow-1').instructions, /固定流程：以本机信息更新/u)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('startMachineContextSession returns workspace.path on old hosts without environments', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mc-flow-legacy-'))
+  try {
+    const { ctx, state } = createMockContext({ legacy: true })
+    const result = await startMachineContextSession(ctx, {
+      dataDir: dir,
+      pendingPrompts: new Map(),
+      kind: 'init',
+      locale: 'zh',
+    })
+    assert.equal(result.sessionId, 'session-flow-1')
+    assert.equal(result.workspaceId, 'w-default')
+    assert.equal(result.workspacePath, '/tmp/default-workspace')
+    assert.equal(state.created[0].workspaceId, 'w-default')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

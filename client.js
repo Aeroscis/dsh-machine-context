@@ -11,6 +11,11 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
+    let createPortal = null
+    try {
+      const reactDOM = require('react-dom')
+      if (typeof reactDOM?.createPortal === 'function') createPortal = reactDOM.createPortal.bind(reactDOM)
+    } catch { /* 宿主未提供 react-dom 时退回原位渲染 */ }
     const NS = 'machineContext'
     const PANEL_ID = 'machine-context'
     const API_BASE = '/dsh-machine-context/api'
@@ -22,6 +27,7 @@ window.__ModuleLoader__.load({
       title: '机器上下文',
       subtitle: '管理整个环境中各台机器的硬件、存储与使用规则',
       machines: '机器',
+      dragSort: '拖动调整顺序',
       refresh: '刷新',
       add: '新建',
       initLocal: '以本机信息初始化记录',
@@ -204,6 +210,7 @@ window.__ModuleLoader__.load({
       delete: '删除',
       confirmDelete: '确认删除「{name}」',
       cancel: '取消',
+      close: '关闭',
       loading: '正在加载…',
       retry: '重试',
       noName: '未命名机器',
@@ -222,6 +229,7 @@ window.__ModuleLoader__.load({
       errorLoad: '读取机器上下文失败',
       errorSave: '保存失败',
       errorDelete: '删除失败',
+      errorReorder: '调整顺序失败',
       nameRequired: '机器名不能为空',
       discardConfirm: '当前机器有未保存的修改，确定放弃？',
       currentHostnameUnavailable: '当前主机名不可用，无法填入',
@@ -436,14 +444,57 @@ window.__ModuleLoader__.load({
       landropIncomingMachineNew: '新增',
       landropIncomingMachineUpdate: '更新',
       landropIncomingConflicts: '名称冲突：{list}',
-      landropIncomingHint: '接收后自动备份原数据并按主机名增量合并；不包含任何密码/私钥值。',
-      landropAcceptMerge: '接收并合并',
-      landropAcceptTrust: '接收并信任该设备',
+      landropIncomingHint: '两种「接收」都会先自动备份本机原数据，再把对方机器记录按主机名合并到本机（新机器新增、同主机名机器更新；不包含任何密码/私钥值）。区别只在是否信任设备：选「接收」不记住该设备，下次发送仍会询问；选「接收并信任」会把它加入已信任列表，以后它发来的投送自动接收并合并。',
+      landropAcceptMerge: '接收',
+      landropAcceptTrust: '接收并信任',
       landropReject: '拒绝',
       landropRejectBlock: '拒绝并拉黑',
       landropAutoNotice: '已自动接收来自 {name} 的机器上下文（{count} 条，已合并并备份）',
       landropManualNotice: '已接收来自 {name} 的机器上下文（{count} 条，已合并并备份）',
       landropActionFailed: '处理失败',
+      windowsAuxButton: 'Windows 辅助',
+      windowsAuxTitle: 'Windows 辅助',
+      windowsAuxHint: '这台 Windows 的常用辅助工具。',
+      windowsAuxLoading: '正在检查…',
+      windowsAuxLoadFailed: '读取 Windows 辅助状态失败',
+      windowsAuxInstallStartFailed: '启动安装失败',
+      windowsAuxSshUnsupported: 'Windows 辅助只在这台主机是 Windows 时可用',
+      windowsSshInstallTitle: '本机 SSH 安装',
+      windowsSshInstallDesc: '安装并启用 OpenSSH Server，让其他机器可以通过 SSH 连接这台电脑。',
+      windowsSshStateRunning: 'SSH 服务运行中',
+      windowsSshStateRunningListening: 'SSH 服务运行中，22 端口正在监听',
+      windowsSshStateStopped: 'SSH 服务已安装但未运行',
+      windowsSshStateAbsent: '尚未安装 OpenSSH Server',
+      windowsSshStateUnknown: 'SSH 服务状态未知',
+      windowsSshInstallAction: '一键安装',
+      windowsSshRepairAction: '重新安装 / 修复',
+      windowsSshInstallingAction: '安装中…',
+      windowsSshUacHint: '点击后会弹出 UAC 授权窗口，请点「是」；安装期间不要关闭该窗口，完成后结果会显示在这里。',
+      windowsAuxLoginTitle: '如何从其他机器登录这台 Windows',
+      windowsAuxLoginConnectHint: '确认上方显示 SSH 服务正在运行，然后在另一台机器的终端里运行（默认端口 22）：',
+      windowsAuxLoginCommandFallback: 'ssh <Windows 用户名>@<本机局域网 IP>',
+      windowsAuxLoginCurrentUser: '本机当前账户名：{user}（SSH 命令里的用户名就用它）。',
+      windowsAuxLoginAccountTitle: 'SSH 用户名和密码取决于 Windows 账户类型',
+      windowsAuxLoginMicrosoftTitle: '用 Microsoft 账户登录 Windows',
+      windowsAuxLoginMicrosoftText: 'SSH 用户名填本机账户名（whoami 输出的反斜杠后那一段）；密码填 Microsoft 账户密码，不是 Windows Hello PIN。',
+      windowsAuxLoginLocalTitle: '没有登录 Microsoft 账户（本地账户）',
+      windowsAuxLoginLocalText: 'SSH 用户名和密码都填这台 Windows 的本地账户凭据（用户名同样是 whoami 反斜杠后那一段），不是 Windows Hello PIN。',
+      windowsAuxLoginKeyTitle: '改用公钥登录（适合自动连接）',
+      windowsAuxLoginKeyText: '把另一台机器的 ~/.ssh/id_*.pub 内容加入本机授权文件：管理员账户是 C:\\ProgramData\\ssh\\administrators_authorized_keys，普通账户是 %USERPROFILE%\\.ssh\\authorized_keys。之后该机器用对应私钥即可免密登录。',
+      windowsAuxLoginNote: '密码只在终端提示符里由本人输入，不要写进脚本、命令行参数或聊天记录。如果 Microsoft 账户密码被拒，先确认输入的不是 PIN；无密码或只配置了通行密钥的账户无法使用 SSH 密码登录，请改用公钥。',
+      windowsAuxJobDone: '安装完成，SSH 服务已就绪',
+      windowsAuxJobCancelled: '已取消管理员授权，未做任何更改',
+      windowsAuxJobFailed: '安装失败',
+      windowsAuxPhaseWaitingAdmin: '正在请求管理员权限（请在 UAC 弹窗点「是」）…',
+      windowsAuxPhaseDownload: '正在下载并校验 OpenSSH 安装包…',
+      windowsAuxPhaseInstall: '正在安装 OpenSSH 到 Program Files…',
+      windowsAuxPhaseService: '正在注册并启动 sshd 服务…',
+      windowsAuxPhaseFirewall: '正在放行防火墙 TCP 22…',
+      windowsAuxPhaseKeys: '正在写入登录公钥…',
+      windowsAuxPhaseVerify: '正在自检…',
+      windowsAuxPhaseDone: '安装完成',
+      windowsAuxPhaseFailed: '安装失败',
+      windowsAuxPhaseUnknown: '正在处理…',
     }
 
     const en = {
@@ -451,6 +502,7 @@ window.__ModuleLoader__.load({
       title: 'Machine context',
       subtitle: 'Manage each machine’s hardware, storage, and usage rules across the environment',
       machines: 'Machines',
+      dragSort: 'Drag to reorder',
       refresh: 'Refresh',
       add: 'New',
       initLocal: 'Initialize record from this machine',
@@ -633,6 +685,7 @@ window.__ModuleLoader__.load({
       delete: 'Delete',
       confirmDelete: 'Confirm delete “{name}”',
       cancel: 'Cancel',
+      close: 'Close',
       loading: 'Loading…',
       retry: 'Retry',
       noName: 'Unnamed machine',
@@ -651,6 +704,7 @@ window.__ModuleLoader__.load({
       errorLoad: 'Failed to load machine context',
       errorSave: 'Save failed',
       errorDelete: 'Delete failed',
+      errorReorder: 'Reorder failed',
       nameRequired: 'Machine name is required',
       discardConfirm: 'You have unsaved changes. Discard them?',
       currentHostnameUnavailable: 'Current hostname is unavailable',
@@ -865,20 +919,107 @@ window.__ModuleLoader__.load({
       landropIncomingMachineNew: 'new',
       landropIncomingMachineUpdate: 'update',
       landropIncomingConflicts: 'Name conflicts: {list}',
-      landropIncomingHint: 'The local data is backed up, then merged by hostname; no passwords or private keys are included.',
-      landropAcceptMerge: 'Accept and merge',
-      landropAcceptTrust: 'Accept and trust this device',
+      landropIncomingHint: 'Both accept options first back up the local data, then merge the sender’s machine records into this machine by hostname (new machines are added, machines with a matching hostname are updated; no passwords or private keys are included). The only difference is trust: “Accept” does not remember the device and asks again next time; “Accept and trust” adds it to the trusted list, and future drops from it are accepted and merged automatically.',
+      landropAcceptMerge: 'Accept',
+      landropAcceptTrust: 'Accept and trust',
       landropReject: 'Reject',
       landropRejectBlock: 'Reject and block',
       landropAutoNotice: 'Auto-received machine context from {name} ({count} records; merged and backed up)',
       landropManualNotice: 'Received machine context from {name} ({count} records; merged and backed up)',
       landropActionFailed: 'Action failed',
+      windowsAuxButton: 'Windows tools',
+      windowsAuxTitle: 'Windows tools',
+      windowsAuxHint: 'Handy tools for this Windows machine.',
+      windowsAuxLoading: 'Checking…',
+      windowsAuxLoadFailed: 'Failed to load Windows tools status',
+      windowsAuxInstallStartFailed: 'Failed to start installation',
+      windowsAuxSshUnsupported: 'Windows tools are only available when the host is Windows',
+      windowsSshInstallTitle: 'Install local SSH',
+      windowsSshInstallDesc: 'Install and enable OpenSSH Server so other machines can connect to this PC over SSH.',
+      windowsSshStateRunning: 'SSH service is running',
+      windowsSshStateRunningListening: 'SSH service is running; port 22 is listening',
+      windowsSshStateStopped: 'SSH service is installed but not running',
+      windowsSshStateAbsent: 'OpenSSH Server is not installed yet',
+      windowsSshStateUnknown: 'SSH service status is unknown',
+      windowsSshInstallAction: 'Install',
+      windowsSshRepairAction: 'Reinstall / repair',
+      windowsSshInstallingAction: 'Installing…',
+      windowsSshUacHint: 'A UAC prompt will appear; click "Yes". Keep this window open while it installs; the result is shown here when finished.',
+      windowsAuxLoginTitle: 'How to sign in to this Windows PC from another machine',
+      windowsAuxLoginConnectHint: 'Make sure the SSH service above is running, then run this in a terminal on the other machine (default port 22):',
+      windowsAuxLoginCommandFallback: 'ssh <Windows username>@<this PC LAN IP>',
+      windowsAuxLoginCurrentUser: 'Current account name on this PC: {user} (use it as the SSH username).',
+      windowsAuxLoginAccountTitle: 'The SSH username and password depend on the Windows account type',
+      windowsAuxLoginMicrosoftTitle: 'Signed in to Windows with a Microsoft account',
+      windowsAuxLoginMicrosoftText: 'Use the local account name as the SSH username (the part after the backslash in whoami); the password is the Microsoft account password, not the Windows Hello PIN.',
+      windowsAuxLoginLocalTitle: 'Not signed in with a Microsoft account (local account)',
+      windowsAuxLoginLocalText: 'Use this Windows local account’s username and local password for SSH (the username is also the part after the backslash in whoami), not the Windows Hello PIN.',
+      windowsAuxLoginKeyTitle: 'Use public-key login instead (recommended for automation)',
+      windowsAuxLoginKeyText: 'Add the other machine’s ~/.ssh/id_*.pub line to an authorized keys file on this PC: administrators use C:\\ProgramData\\ssh\\administrators_authorized_keys; standard users use %USERPROFILE%\\.ssh\\authorized_keys. That machine can then log in with its matching private key without a password.',
+      windowsAuxLoginNote: 'Type passwords only at the terminal prompt yourself; never put them in scripts, command-line arguments, or chat logs. If the Microsoft account password is rejected, make sure it is not the PIN; passwordless or passkey-only accounts cannot use SSH password login, so use a public key instead.',
+      windowsAuxJobDone: 'Installation complete; SSH service is ready',
+      windowsAuxJobCancelled: 'Administrator approval was cancelled; nothing changed',
+      windowsAuxJobFailed: 'Installation failed',
+      windowsAuxPhaseWaitingAdmin: 'Requesting administrator permission (click "Yes" in the UAC prompt)…',
+      windowsAuxPhaseDownload: 'Downloading and verifying the OpenSSH package…',
+      windowsAuxPhaseInstall: 'Installing OpenSSH to Program Files…',
+      windowsAuxPhaseService: 'Registering and starting the sshd service…',
+      windowsAuxPhaseFirewall: 'Allowing TCP 22 through the firewall…',
+      windowsAuxPhaseKeys: 'Writing authorized keys…',
+      windowsAuxPhaseVerify: 'Running self-checks…',
+      windowsAuxPhaseDone: 'Done',
+      windowsAuxPhaseFailed: 'Failed',
+      windowsAuxPhaseUnknown: 'Working…',
     }
 
     function formatText(template, vars) {
       if (vars === undefined || vars === null) return template
       return template.replace(/\{(\w+)\}/gu, (whole, key) =>
         Object.prototype.hasOwnProperty.call(vars, key) ? String(vars[key]) : whole)
+    }
+
+    // 拖动排序几何（与 workspace-manager / run-deck 的按钮拖动同一套）：
+    // 被拖行跟指针走，其余行按 previewOffsets 带过渡让位，落点只由实测行高、行距和指针位移决定。
+    function restTops(heights, gap) {
+      const tops = []
+      let y = 0
+      for (const height of heights) {
+        tops.push(y)
+        y += height + gap
+      }
+      return tops
+    }
+
+    function moveInOrder(list, from, to) {
+      const next = [...list]
+      if (from === to || from < 0 || from >= next.length) return next
+      const moved = next.splice(from, 1)[0]
+      if (moved === undefined) return next
+      next.splice(to, 0, moved)
+      return next
+    }
+
+    function dropIndexFor(heights, gap, from, dy) {
+      if (from < 0 || from >= heights.length) return Math.max(0, from)
+      const tops = restTops(heights, gap)
+      const center = (tops[from] ?? 0) + (heights[from] ?? 0) / 2 + dy
+      let to = 0
+      for (let index = 0; index < heights.length; index += 1) {
+        if (index === from) continue
+        if ((tops[index] ?? 0) + (heights[index] ?? 0) / 2 < center) to += 1
+      }
+      return to
+    }
+
+    function previewOffsets(heights, gap, from, to) {
+      const tops = restTops(heights, gap)
+      const offsets = heights.map(() => 0)
+      let y = tops[0] ?? 0
+      for (const id of moveInOrder(heights.map((_, index) => index), from, to)) {
+        offsets[id] = y - (tops[id] ?? 0)
+        y += (heights[id] ?? 0) + gap
+      }
+      return offsets
     }
 
     function makeTranslate(t) {
@@ -1259,7 +1400,30 @@ window.__ModuleLoader__.load({
           h('path', { key: 'tray', d: 'M4 13.5V16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2.5' }),
         ])
       }
+      if (name === 'grip') {
+        return h('svg', common, [
+          h('path', { key: 'l1', d: 'M4 5h12' }),
+          h('path', { key: 'l2', d: 'M4 10h12' }),
+          h('path', { key: 'l3', d: 'M4 15h12' }),
+        ])
+      }
       return null
+    }
+
+    function WindowsLogoIcon({ size = 14 }) {
+      return h('svg', {
+        className: 'mc-windows-logo',
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'currentColor',
+        'aria-hidden': true,
+      }, [
+        h('path', { key: 'tl', d: 'M3 5.1 10.4 4.1V11.4H3Z' }),
+        h('path', { key: 'tr', d: 'M11.6 3.9 21 2.6V11.4H11.6Z' }),
+        h('path', { key: 'bl', d: 'M3 12.6H10.4V19.9L3 18.9Z' }),
+        h('path', { key: 'br', d: 'M11.6 12.6H21V21.4L11.6 20.1Z' }),
+      ])
     }
 
     function ToggleSwitch({ checked, disabled, onChange, label, ariaLabel }) {
@@ -2593,7 +2757,205 @@ window.__ModuleLoader__.load({
               className: 'mc-btn',
               disabled: busy === true,
               onClick: onClose,
-              children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('cancel') })],
+              children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('close') })],
+            }),
+          ]),
+        ]),
+      ])
+    }
+
+    function windowsAuxPhaseText(t, phase) {
+      if (phase === 'waiting-admin') return t('windowsAuxPhaseWaitingAdmin')
+      if (phase === 'download') return t('windowsAuxPhaseDownload')
+      if (phase === 'install') return t('windowsAuxPhaseInstall')
+      if (phase === 'service') return t('windowsAuxPhaseService')
+      if (phase === 'firewall') return t('windowsAuxPhaseFirewall')
+      if (phase === 'keys') return t('windowsAuxPhaseKeys')
+      if (phase === 'verify') return t('windowsAuxPhaseVerify')
+      if (phase === 'done') return t('windowsAuxPhaseDone')
+      if (phase === 'failed') return t('windowsAuxPhaseFailed')
+      return t('windowsAuxPhaseUnknown')
+    }
+
+    function WindowsAuxModal(props) {
+      const { t, onClose } = props
+      const [status, setStatus] = React.useState(null)
+      const [busy, setBusy] = React.useState(false)
+      const [loadError, setLoadError] = React.useState('')
+      const [actionError, setActionError] = React.useState('')
+      const mountedRef = React.useRef(true)
+
+      React.useEffect(() => {
+        mountedRef.current = true
+        const refresh = async () => {
+          try {
+            const payload = await apiGet('/windows/aux/status')
+            if (mountedRef.current && payload !== null && typeof payload === 'object') {
+              setStatus(payload)
+              setLoadError('')
+            }
+          } catch (cause) {
+            if (mountedRef.current) setLoadError(`${t('windowsAuxLoadFailed')}：${String(cause?.message ?? cause)}`)
+          }
+        }
+        refresh()
+        const timer = setInterval(refresh, 1500)
+        return () => {
+          mountedRef.current = false
+          clearInterval(timer)
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [])
+
+      const supported = status === null ? true : status.supported !== false
+      const ssh = status?.ssh ?? null
+      const job = status?.job ?? null
+      const jobRunning = job?.state === 'running'
+      const installing = busy === true || jobRunning === true
+      const installed = ssh?.installed === true
+
+      const onInstall = async () => {
+        if (installing === true) return
+        setBusy(true)
+        setActionError('')
+        try {
+          const payload = await apiPost('/windows/aux/ssh/install', {})
+          if (mountedRef.current && payload !== null && typeof payload === 'object') setStatus(payload)
+        } catch (cause) {
+          if (mountedRef.current) setActionError(`${t('windowsAuxInstallStartFailed')}：${String(cause?.message ?? cause)}`)
+        } finally {
+          if (mountedRef.current) setBusy(false)
+        }
+      }
+
+      let sshText = t('windowsSshStateUnknown')
+      let sshClass = ''
+      if (ssh !== null) {
+        if (ssh.service === 'running') {
+          sshText = ssh.listening === true ? t('windowsSshStateRunningListening') : t('windowsSshStateRunning')
+          sshClass = 'ok'
+        } else if (ssh.service === 'stopped') {
+          sshText = t('windowsSshStateStopped')
+          sshClass = 'warn'
+        } else if (ssh.service === 'absent') {
+          sshText = t('windowsSshStateAbsent')
+        }
+      }
+
+      let jobNode = null
+      if (job !== null && typeof job === 'object') {
+        let jobText = ''
+        let jobClass = ''
+        if (job.state === 'running') {
+          jobText = windowsAuxPhaseText(t, job.phase)
+        } else if (job.state === 'succeeded') {
+          jobText = t('windowsAuxJobDone')
+          jobClass = 'ok'
+        } else if (job.state === 'cancelled') {
+          jobText = t('windowsAuxJobCancelled')
+          jobClass = 'warn'
+        } else {
+          jobText = `${t('windowsAuxJobFailed')}：${job.error || ''}`
+          jobClass = 'error'
+        }
+        jobNode = h('div', {
+          key: 'job',
+          className: `mc-status ${jobClass}`.trim(),
+          'data-mc-job-state': job.state,
+          role: job.state === 'failed' ? 'alert' : 'status',
+          children: jobText,
+        })
+      }
+
+      const installLabel = installing === true
+        ? t('windowsSshInstallingAction')
+        : (installed === true ? t('windowsSshRepairAction') : t('windowsSshInstallAction'))
+
+      const login = status?.login ?? null
+      const loginUser = typeof login?.username === 'string' ? login.username.trim() : ''
+      const loginAddresses = Array.isArray(login?.addresses) ? login.addresses : []
+      const primaryAddress = loginAddresses.find(item => item !== null && typeof item === 'object' && typeof item.address === 'string' && item.address.trim().length > 0)
+      const sshCommand = loginUser.length > 0 && primaryAddress !== undefined
+        ? `ssh ${loginUser}@${primaryAddress.address.trim()}`
+        : t('windowsAuxLoginCommandFallback')
+      const loginGuide = status === null || supported === true
+        ? h('div', { key: 'login-guide', className: 'mc-aux-guide' }, [
+            h('div', { key: 'title', className: 'mc-aux-guide-title', children: t('windowsAuxLoginTitle') }),
+            h('div', { key: 'connect-hint', className: 'mc-hint', children: t('windowsAuxLoginConnectHint') }),
+            h('code', { key: 'command', className: 'mc-aux-command', children: sshCommand }),
+            loginUser.length > 0
+              ? h('div', { key: 'current-user', className: 'mc-hint', children: t('windowsAuxLoginCurrentUser', { user: loginUser }) })
+              : null,
+            h('div', { key: 'account-title', className: 'mc-aux-guide-subtitle', children: t('windowsAuxLoginAccountTitle') }),
+            h('div', { key: 'microsoft', className: 'mc-aux-guide-item' }, [
+              h('div', { key: 'title', className: 'mc-aux-guide-label', children: t('windowsAuxLoginMicrosoftTitle') }),
+              h('div', { key: 'text', className: 'mc-hint', children: t('windowsAuxLoginMicrosoftText') }),
+            ]),
+            h('div', { key: 'local', className: 'mc-aux-guide-item' }, [
+              h('div', { key: 'title', className: 'mc-aux-guide-label', children: t('windowsAuxLoginLocalTitle') }),
+              h('div', { key: 'text', className: 'mc-hint', children: t('windowsAuxLoginLocalText') }),
+            ]),
+            h('div', { key: 'public-key', className: 'mc-aux-guide-item' }, [
+              h('div', { key: 'title', className: 'mc-aux-guide-label', children: t('windowsAuxLoginKeyTitle') }),
+              h('div', { key: 'text', className: 'mc-hint', children: t('windowsAuxLoginKeyText') }),
+            ]),
+            h('div', { key: 'note', className: 'mc-aux-guide-note', children: t('windowsAuxLoginNote') }),
+          ])
+        : null
+
+      return h('div', { className: 'mc-modal-overlay' }, [
+        h('div', { key: 'dialog', className: 'mc-modal mc-windows-aux-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('windowsAuxTitle') }, [
+          h('div', { key: 'head', className: 'mc-modal-head' }, [
+            h('span', { key: 'logo', className: 'mc-windows-aux-logo' }, [h(WindowsLogoIcon, { key: 'windows', size: 18 })]),
+            h('h3', { key: 'title', children: t('windowsAuxTitle') }),
+          ]),
+          h('div', { key: 'body', className: 'mc-modal-body' }, [
+            status === null ? h('div', { key: 'loading', className: 'mc-hint', children: t('windowsAuxLoading') }) : null,
+            status !== null && supported !== true
+              ? h('div', { key: 'unsupported', className: 'mc-status warn', children: t('windowsAuxSshUnsupported') })
+              : null,
+            status === null || supported === true
+              ? h('div', { key: 'hint', className: 'mc-hint', children: t('windowsAuxHint') })
+              : null,
+            status === null || supported === true
+              ? h('div', { key: 'ssh-item', className: 'mc-aux-item' }, [
+                  h('div', { key: 'row', className: 'mc-aux-item-row' }, [
+                    h('div', { key: 'info', className: 'mc-aux-item-info' }, [
+                      h('div', { key: 'title', className: 'mc-aux-item-title', children: t('windowsSshInstallTitle') }),
+                      h('div', { key: 'desc', className: 'mc-hint', children: t('windowsSshInstallDesc') }),
+                    ]),
+                    h('button', {
+                      key: 'install',
+                      type: 'button',
+                      className: 'mc-btn accent',
+                      disabled: installing === true || status === null,
+                      onClick: () => { onInstall().catch(() => {}) },
+                      children: installLabel,
+                    }),
+                  ]),
+                  h('div', { key: 'ssh-state', className: `mc-status ${sshClass}`.trim(), role: 'status' }, [
+                    h('span', {
+                      key: 'dot',
+                      className: `mc-aux-dot${ssh?.service === 'running' && ssh?.listening === true ? ' on' : ssh?.service === 'stopped' ? ' warn' : ''}`,
+                      'aria-hidden': true,
+                    }),
+                    h('span', { key: 'text', children: sshText }),
+                  ]),
+                  h('div', { key: 'uac-hint', className: 'mc-hint', children: t('windowsSshUacHint') }),
+                  jobNode,
+                ])
+              : null,
+            loginGuide,
+            loadError === '' ? null : h('div', { key: 'load-error', className: 'mc-status error', role: 'alert', children: loadError }),
+            actionError === '' ? null : h('div', { key: 'action-error', className: 'mc-status error', role: 'alert', children: actionError }),
+          ]),
+          h('div', { key: 'foot', className: 'mc-modal-foot' }, [
+            h('button', {
+              key: 'close',
+              type: 'button',
+              className: 'mc-btn',
+              onClick: onClose,
+              children: [h(ActionIcon, { key: 'icon', name: 'cancel' }), h('span', { key: 'label', children: t('close') })],
             }),
           ]),
         ]),
@@ -3029,7 +3391,7 @@ window.__ModuleLoader__.load({
         const machines = Array.isArray(preview.machines) ? preview.machines : []
         const merges = Array.isArray(preview.mergeMatches) ? preview.mergeMatches : []
         const conflicts = Array.isArray(preview.nameConflicts) ? preview.nameConflicts : []
-        children.push(h('div', { key: 'dialog-overlay', className: 'mc-modal-overlay' }, [
+        children.push(h('div', { key: 'dialog-overlay', className: 'mc-modal-overlay mc-landrop-incoming-overlay' }, [
           h('div', { key: 'dialog', className: 'mc-modal mc-landrop-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('landropIncomingTitle') }, [
             h('div', { key: 'head', className: 'mc-modal-head' }, [
               h('h3', { key: 'title', children: t('landropIncomingTitle') }),
@@ -3093,7 +3455,9 @@ window.__ModuleLoader__.load({
         ]))
       }
       if (children.length === 0) return null
-      return h(React.Fragment, null, [h('style', { key: 'style', children: STYLE }), ...children])
+      const content = h(React.Fragment, null, [h('style', { key: 'style', children: STYLE }), ...children])
+      if (createPortal !== null && typeof document !== 'undefined' && document.body) return createPortal(content, document.body)
+      return content
     }
 
     function RemoteConnectionModal({ form, t, busy, onChange, onSubmit, onCancel }) {
@@ -3281,6 +3645,10 @@ window.__ModuleLoader__.load({
       .mc-status.warn { color: var(--dsw-alias-state-warn-primary); }
       .mc-status.error { color: var(--dsw-alias-state-error-primary); }
       .mc-status.ok { color: var(--dsw-alias-state-success-primary); }
+      .mc-current-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .mc-windows-aux-btn { padding: 2px 8px; gap: 5px; font-size: var(--mc-font-tiny); line-height: 1.5; color: var(--dsw-alias-brand-primary); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-2)); }
+      .mc-windows-aux-btn:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-bg-layer-2)); }
+      .mc-windows-logo { flex: none; display: block; }
       .mc-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(190px, 260px) minmax(0, 1fr); gap: 14px; padding: 0 18px 14px; }
       .mc-list-pane { border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; padding: 8px; overflow: auto; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
       .mc-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 4px; font-size: var(--mc-font-small); color: var(--dsw-alias-label-secondary); }
@@ -3294,6 +3662,13 @@ window.__ModuleLoader__.load({
       .mc-machine-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .mc-machine-host { font-size: var(--mc-font-tiny); color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .mc-tree-item { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .mc-tree-item.mc-tree-itemDragging { position: relative; z-index: 3; opacity: 1; cursor: grabbing; border-radius: 8px; background: var(--dsw-alias-bg-layer-2); box-shadow: 0 0 0 1px var(--dsw-alias-border-l3), 0 10px 26px rgba(0, 0, 0, .32); }
+      .mc-tree-itemDragging .mc-drag-grip { cursor: grabbing; }
+      .mc-tree-itemShift { transition: transform 180ms cubic-bezier(.2, 0, 0, 1); }
+      .mc-tree-itemSettle { transition: transform 160ms cubic-bezier(.2, 0, 0, 1); }
+      .mc-drag-grip { align-self: center; width: 18px; height: 24px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--dsw-alias-label-secondary); opacity: .5; cursor: grab; touch-action: none; }
+      .mc-drag-grip:hover { opacity: 1; background: var(--dsw-alias-border-l1); color: var(--dsw-alias-label-primary); }
+      .mc-drag-grip:active { cursor: grabbing; }
       .mc-tree-row { display: flex; align-items: stretch; gap: 2px; min-width: 0; }
       .mc-tree-toggle { border: none; background: none; color: var(--dsw-alias-label-secondary); cursor: pointer; font: inherit; font-size: var(--mc-font-tiny); width: 18px; flex: none; padding: 0; border-radius: 6px; }
       .mc-tree-toggle:hover { background: var(--dsw-alias-bg-layer-2); }
@@ -3334,7 +3709,7 @@ window.__ModuleLoader__.load({
       .mc-btn:disabled { opacity: .5; cursor: default; }
       .mc-link-btn { border: none; background: none; padding: 0; color: var(--dsw-alias-brand-primary); font: inherit; font-size: var(--mc-font-small); cursor: pointer; }
       .mc-link-btn:disabled { opacity: .5; cursor: default; }
-      .mc-btn:focus-visible, .mc-link-btn:focus-visible, .mc-add-row:focus-visible, .mc-machine-row:focus-visible, .mc-tree-toggle:focus-visible, .mc-service-child:focus-visible, .mc-tree-add:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+      .mc-btn:focus-visible, .mc-link-btn:focus-visible, .mc-add-row:focus-visible, .mc-machine-row:focus-visible, .mc-tree-toggle:focus-visible, .mc-drag-grip:focus-visible, .mc-service-child:focus-visible, .mc-tree-add:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
       .mc-section { margin: 0 0 14px; padding: 0 0 12px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
       .mc-section:last-of-type { border-bottom: none; }
       .mc-section h3 { margin: 0 0 8px; font-size: var(--mc-font-heading); font-weight: 600; color: var(--dsw-alias-label-secondary); }
@@ -3432,12 +3807,31 @@ window.__ModuleLoader__.load({
       .mc-prompt-policy-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .mc-prompt-policy-head h3 { margin: 0; }
       .mc-modal-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, .45)); }
+      .mc-modal-overlay.mc-landrop-incoming-overlay { z-index: 1300; }
       .mc-modal { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: flex; flex-direction: column; background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, .35); }
       .mc-modal-head { padding: 14px 16px 8px; display: flex; align-items: center; gap: 8px; }
       .mc-modal-head h3 { margin: 0; font-size: var(--mc-font-subtitle); font-weight: 600; }
       .mc-modal-body { padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
       .mc-modal-body .mc-field { background: var(--dsw-alias-bg-layer-2); }
       .mc-modal-foot { padding: 10px 16px 14px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--dsw-alias-border-l1); }
+      .mc-windows-aux-modal { width: min(640px, 100%); }
+      .mc-windows-aux-logo { display: inline-flex; align-items: center; color: var(--dsw-alias-brand-primary); }
+      .mc-aux-item { border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+      .mc-aux-item .mc-status { margin: 0; display: flex; align-items: center; gap: 6px; }
+      .mc-aux-item-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+      .mc-aux-item-info { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; min-width: 0; }
+      .mc-aux-item-title { font-size: var(--mc-font-base); font-weight: 600; }
+      .mc-aux-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-alias-label-secondary); flex: none; }
+      .mc-aux-dot.on { background: var(--dsw-alias-state-success-primary); }
+      .mc-aux-dot.warn { background: var(--dsw-alias-state-warn-primary); }
+      .mc-aux-guide { border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+      .mc-aux-guide-title { font-size: var(--mc-font-heading); font-weight: 600; }
+      .mc-aux-guide-subtitle { margin-top: 2px; font-size: var(--mc-font-small); font-weight: 600; }
+      .mc-aux-command { display: block; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--mc-font-small); line-height: 1.5; overflow-wrap: anywhere; user-select: all; }
+      .mc-aux-guide-item { display: flex; flex-direction: column; gap: 2px; }
+      .mc-aux-guide-label { font-size: var(--mc-font-small); font-weight: 600; }
+      .mc-aux-guide .mc-hint { line-height: 1.55; }
+      .mc-aux-guide-note { margin-top: 2px; padding-top: 8px; border-top: 1px solid var(--dsw-alias-border-l1); font-size: var(--mc-font-tiny); color: var(--dsw-alias-label-secondary); line-height: 1.55; }
       /* 设置页纵向节奏：4px 基准，主间距 8/12/16/20；比主页面松一档，便于长文阅读 */
       .mc-settings { gap: 20px; padding: 20px 22px 26px; }
       .mc-settings-page { gap: 18px; }
@@ -4288,10 +4682,28 @@ window.__ModuleLoader__.load({
       const [keyStatusExtra, setKeyStatusExtra] = React.useState({})
       const [lanDropOpen, setLanDropOpen] = React.useState(false)
       const [lanDropReceiveOpen, setLanDropReceiveOpen] = React.useState(false)
+      const [windowsAuxOpen, setWindowsAuxOpen] = React.useState(false)
+      const [drag, setDrag] = React.useState(null)
+      const [settle, setSettle] = React.useState(null)
+      const [localOrder, setLocalOrder] = React.useState(null)
+      const listPaneRef = React.useRef(null)
+      const dragRef = React.useRef(null)
+      const pointerY = React.useRef(0)
+      const settleTimer = React.useRef(undefined)
+      const stopDragRef = React.useRef(null)
+      const reorderPendingRef = React.useRef(false)
       const effectiveKeyStatus = {
         ...(state?.keyStatus !== null && typeof state?.keyStatus === 'object' ? state.keyStatus : {}),
         ...keyStatusExtra,
       }
+
+      React.useEffect(
+        () => () => {
+          stopDragRef.current?.()
+          if (settleTimer.current !== undefined) clearTimeout(settleTimer.current)
+        },
+        [],
+      )
 
       const loadMachine = React.useCallback(machine => {
         setCredentialTarget(null)
@@ -4347,12 +4759,13 @@ window.__ModuleLoader__.load({
             cancelled || dirty === true || busy === true || detecting === true || starting !== null
             || loading === true || credentialTarget !== null || credentialBusy === true
             || credentialConfirm !== null || confirmDelete === true || serviceContext !== null
-            || remoteForm !== null || importDoc !== null || missingDialog !== null || keyPicker !== null || lanDropOpen === true || lanDropReceiveOpen === true
+            || remoteForm !== null || importDoc !== null || missingDialog !== null || keyPicker !== null || lanDropOpen === true || lanDropReceiveOpen === true || windowsAuxOpen === true
+            || dragRef.current !== null || reorderPendingRef.current === true
           ) return
           if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
           try {
             const payload = await apiGet('/state')
-            if (cancelled) return
+            if (cancelled || dragRef.current !== null || reorderPendingRef.current === true) return
             setState(payload.state)
             loadMachine(chooseMachine(payload.state, selectedId))
           } catch {
@@ -4365,7 +4778,7 @@ window.__ModuleLoader__.load({
           clearInterval(timer)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [view, dirty, isNew, busy, detecting, starting, loading, credentialTarget, credentialBusy, credentialConfirm, confirmDelete, selectedId, serviceContext, remoteForm, importDoc, missingDialog, keyPicker, lanDropOpen, lanDropReceiveOpen])
+      }, [view, dirty, isNew, busy, detecting, starting, loading, credentialTarget, credentialBusy, credentialConfirm, confirmDelete, selectedId, serviceContext, remoteForm, importDoc, missingDialog, keyPicker, lanDropOpen, lanDropReceiveOpen, windowsAuxOpen])
 
       const confirmDiscard = () => dirty !== true || window.confirm(t('discardConfirm'))
 
@@ -5103,7 +5516,11 @@ window.__ModuleLoader__.load({
         refresh(selectedId ?? draft?.id).catch(() => {})
       }
 
-      const machines = state?.machines ?? []
+      const storedMachines = state?.machines ?? []
+      const storedById = new Map(storedMachines.map(machine => [machine.id, machine]))
+      const machines = localOrder === null
+        ? storedMachines
+        : localOrder.map(id => storedById.get(id)).filter(machine => machine !== undefined)
       const currentMachineId = state?.currentMachineId ?? null
       const landropReceiveOn = state?.landrop?.enabled === true
       const draftMissingRefs = collectMissingCredentialRefs(draft, state)
@@ -5215,6 +5632,227 @@ window.__ModuleLoader__.load({
         })
       }
 
+      const persistOrder = async desired => {
+        setError(null)
+        setNotice(null)
+        try {
+          const response = await apiPost('/reorder', { ids: desired })
+          if (response?.state && typeof response.state === 'object') setState(response.state)
+        } catch (cause) {
+          setSettle(null)
+          setError(`${t('errorReorder')}：${String(cause?.message ?? cause)}`)
+        } finally {
+          reorderPendingRef.current = false
+          setLocalOrder(null)
+        }
+      }
+
+      const moveByKeyboard = (machineId, direction) => {
+        if (busy === true || detecting === true || starting !== null || loadFailed === true) return
+        if (dragRef.current !== null || reorderPendingRef.current === true) return
+        const ids = machines.map(machine => machine.id)
+        const from = ids.indexOf(machineId)
+        if (from < 0) return
+        const to = direction === 'up' ? from - 1 : from + 1
+        if (to < 0 || to >= ids.length) return
+        const desired = moveInOrder(ids, from, to)
+        reorderPendingRef.current = true
+        setSettle(null)
+        setLocalOrder(desired)
+        void persistOrder(desired)
+      }
+
+      // 左侧机器列表的拖动排序（指针事件，与 workspace-manager / run-deck 的按钮拖动一致）：
+      // 被拖机器连同展开的服务一起跟指针走，其余机器用 previewOffsets 带过渡让位，
+      // 松手后先按落点重排并做 FLIP 落位动画，再把新顺序写回宿主。
+      const beginDrag = (event, index) => {
+        if (busy === true || detecting === true || starting !== null || loadFailed === true) return
+        if (dragRef.current !== null || reorderPendingRef.current === true) return
+        if (event.pointerType === 'mouse' && event.button !== 0) return
+        const list = listPaneRef.current
+        if (!list) return
+        const nodes = Array.from(list.querySelectorAll('[data-mc-machine-id]'))
+        if (nodes.length === 0 || nodes.length !== machines.length) return
+
+        // 上一次落位动画可能还在平移某一行；测量前先清掉，避免带 transform 的矩形把几何算歪。
+        if (settle !== null) {
+          const settlingNode = nodes.find(node => node.getAttribute('data-mc-machine-id') === settle.id)
+          if (settlingNode) {
+            settlingNode.style.transition = 'none'
+            settlingNode.style.transform = ''
+            void settlingNode.getBoundingClientRect()
+            settlingNode.style.transition = ''
+          }
+        }
+        const listRect = list.getBoundingClientRect()
+        const rects = nodes.map(node => node.getBoundingClientRect())
+        const heights = rects.map(rect => rect.height)
+        const tops = rects.map(rect => rect.top - listRect.top + list.scrollTop)
+        const gap = heights.length > 1 ? Math.max(0, (tops[1] ?? 0) - (tops[0] ?? 0) - (heights[0] ?? 0)) : 0
+        const top = tops[index] ?? 0
+        const height = heights[index] ?? 0
+        const lastTop = tops[heights.length - 1] ?? 0
+        const lastHeight = heights[heights.length - 1] ?? 0
+        const startY = event.clientY - listRect.top + list.scrollTop
+        const grip = event.currentTarget
+        const pointerId = event.pointerId
+        const previousUserSelect = document.body.style.userSelect
+        const previousCursor = document.body.style.cursor
+
+        event.preventDefault()
+        try {
+          grip.setPointerCapture(pointerId)
+        } catch {
+          /* 拿不到指针捕获时，window 上的监听仍然能收到 move/up */
+        }
+
+        pointerY.current = event.clientY
+        const initial = {
+          id: machines[index].id,
+          from: index,
+          pointerId,
+          startY,
+          dy: 0,
+          to: index,
+          offsets: previewOffsets(heights, gap, index, index),
+          heights,
+          gap,
+          min: -top,
+          // +1px：指针贴到底时被拖行中心会和最后一行的中心打平，严格小于判断会差一格。
+          max: lastTop + lastHeight - (top + height) + 1,
+        }
+        dragRef.current = initial
+        if (settleTimer.current !== undefined) clearTimeout(settleTimer.current)
+        settleTimer.current = undefined
+        setSettle(null)
+        setLocalOrder(null)
+        setDrag(initial)
+        document.body.style.userSelect = 'none'
+        document.body.style.cursor = 'grabbing'
+
+        let frame
+        const cleanup = () => {
+          stopDragRef.current = null
+          window.removeEventListener('pointermove', onMove)
+          window.removeEventListener('pointerup', onUp)
+          window.removeEventListener('pointercancel', onCancel)
+          window.removeEventListener('keydown', onKeyDown)
+          if (frame !== undefined) cancelAnimationFrame(frame)
+          frame = undefined
+          document.body.style.userSelect = previousUserSelect
+          document.body.style.cursor = previousCursor
+          try {
+            grip.releasePointerCapture(pointerId)
+          } catch {
+            /* 指针捕获可能已经释放 */
+          }
+        }
+
+        const syncDrag = () => {
+          const current = dragRef.current
+          if (!current) return
+          const box = listPaneRef.current
+          if (!box) return
+          const boxRect = box.getBoundingClientRect()
+          const contentY = pointerY.current - boxRect.top + box.scrollTop
+          const dy = Math.min(current.max, Math.max(current.min, contentY - current.startY))
+          const to = dropIndexFor(current.heights, current.gap, current.from, dy)
+          if (dy === current.dy && to === current.to) return
+          const next = {
+            ...current,
+            dy,
+            to,
+            offsets: to === current.to
+              ? current.offsets
+              : previewOffsets(current.heights, current.gap, current.from, to),
+          }
+          dragRef.current = next
+          setDrag(next)
+        }
+
+        const tick = () => {
+          frame = undefined
+          if (!dragRef.current) return
+          const box = listPaneRef.current
+          if (box) {
+            const rect = box.getBoundingClientRect()
+            const speed = 10
+            if (pointerY.current < rect.top + 26) {
+              box.scrollTop = Math.max(0, box.scrollTop - speed)
+            } else if (pointerY.current > rect.bottom - 26) {
+              const max = Math.max(0, box.scrollHeight - box.clientHeight)
+              box.scrollTop = Math.min(max, box.scrollTop + speed)
+            }
+            syncDrag()
+          }
+          frame = requestAnimationFrame(tick)
+        }
+
+        const onMove = moveEvent => {
+          const current = dragRef.current
+          if (!current || moveEvent.pointerId !== current.pointerId) return
+          pointerY.current = moveEvent.clientY
+          if (moveEvent.cancelable) moveEvent.preventDefault()
+          syncDrag()
+        }
+
+        const finish = commit => {
+          const current = dragRef.current
+          if (!current) return
+          cleanup()
+          dragRef.current = null
+          // 松手这一刻再按最新指针位置算一次落点，不信任上一帧渲染的状态。
+          let dy = current.dy
+          let to = current.to
+          const box = listPaneRef.current
+          if (commit && box) {
+            const boxRect = box.getBoundingClientRect()
+            const contentY = pointerY.current - boxRect.top + box.scrollTop
+            dy = Math.min(current.max, Math.max(current.min, contentY - current.startY))
+            to = dropIndexFor(current.heights, current.gap, current.from, dy)
+          }
+          setDrag(null)
+          if (!commit || to === current.from) return
+
+          const desired = moveInOrder(machines.map(machine => machine.id), current.from, to)
+          const offsets = previewOffsets(current.heights, current.gap, current.from, to)
+          // 先把新顺序落到本地并重排 DOM，再补偿被拖行的布局跳变，下一帧把补偿滑回 0（FLIP）。
+          reorderPendingRef.current = true
+          setLocalOrder(desired)
+          setSettle({ id: current.id, dy: dy - (offsets[current.from] ?? 0) })
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+              setSettle(value => (value === null ? value : { ...value, dy: 0 }))
+            })
+          })
+          if (settleTimer.current !== undefined) clearTimeout(settleTimer.current)
+          settleTimer.current = setTimeout(() => setSettle(null), 240)
+          void persistOrder(desired)
+        }
+
+        const onUp = upEvent => {
+          const current = dragRef.current
+          if (!current || upEvent.pointerId !== current.pointerId) return
+          pointerY.current = upEvent.clientY
+          finish(true)
+        }
+
+        const onCancel = () => finish(false)
+
+        const onKeyDown = keyEvent => {
+          if (keyEvent.key !== 'Escape') return
+          keyEvent.preventDefault()
+          finish(false)
+        }
+
+        stopDragRef.current = () => finish(false)
+        window.addEventListener('pointermove', onMove)
+        window.addEventListener('pointerup', onUp)
+        window.addEventListener('pointercancel', onCancel)
+        window.addEventListener('keydown', onKeyDown)
+        frame = requestAnimationFrame(tick)
+      }
+
       return h('div', { className: 'mc-panel' }, [
         h('style', { key: 'style', children: STYLE }),
         h('div', { key: 'head', className: 'mc-head' }, [
@@ -5249,8 +5887,18 @@ window.__ModuleLoader__.load({
             }))
           : h(React.Fragment, { key: 'machines-view' }, [
     state !== null && typeof state.currentHostname === 'string' && state.currentHostname.length > 0
-              ? h('div', { key: 'current', className: `mc-status${state.ambiguousCurrent === true ? ' warn' : ''}` }, [
+              ? h('div', { key: 'current', className: `mc-status mc-current-status${state.ambiguousCurrent === true ? ' warn' : ''}` }, [
                   h('span', { key: 'host', children: t('currentHost', { hostname: state.currentHostname }) }),
+                  state.platform === 'win32'
+                    ? h('button', {
+                        key: 'windows-aux',
+                        type: 'button',
+                        className: 'mc-btn mc-windows-aux-btn',
+                        title: t('windowsAuxButton'),
+                        onClick: () => setWindowsAuxOpen(true),
+                        children: [h(WindowsLogoIcon, { key: 'logo', size: 13 }), h('span', { key: 'label', children: t('windowsAuxButton') })],
+                      })
+                    : null,
                   state.ambiguousCurrent === true
                     ? h('span', { key: 'amb', children: ` · ${t('ambiguousCurrent', { hostname: state.currentHostname })}` })
                     : state.currentMachineId === null
@@ -5267,7 +5915,7 @@ window.__ModuleLoader__.load({
               : h('div', { key: 'notice', className: 'mc-status ok', role: 'status', children: notice }),
 
             h('div', { key: 'body', className: 'mc-body' }, [
-              h('aside', { key: 'list', className: 'mc-list-pane' }, [
+              h('aside', { key: 'list', className: 'mc-list-pane', ref: listPaneRef }, [
                 h('div', { key: 'transfer-actions', className: 'mc-list-top-actions' }, [
                   h('div', { key: 'io-row', className: 'mc-list-action-row' }, [
                     h('button', {
@@ -5367,11 +6015,45 @@ window.__ModuleLoader__.load({
                   ? (isNew === true
                       ? null
                       : h('div', { key: 'empty-list', className: 'mc-empty-list', children: loading === true ? t('loading') : t('emptyList') }))
-                  : machines.map(machine => {
+                  : machines.map((machine, index) => {
                       const machineServices = Array.isArray(machine.services) ? machine.services : []
                       const isExpanded = expanded[machine.id] === true
-                      return h('div', { key: machine.id, className: 'mc-tree-item' }, [
+                      const dragging = drag !== null && drag.id === machine.id
+                      const settling = settle !== null && settle.id === machine.id
+                      const transform = dragging
+                        ? `translateY(${drag.dy}px)`
+                        : drag !== null
+                          ? `translateY(${drag.offsets[index] ?? 0}px)`
+                          : settling
+                            ? `translateY(${settle.dy}px)`
+                            : null
+                      const itemClass = [
+                        'mc-tree-item',
+                        dragging ? 'mc-tree-itemDragging' : '',
+                        drag !== null && !dragging ? 'mc-tree-itemShift' : '',
+                        settling ? 'mc-tree-itemSettle' : '',
+                      ].filter(Boolean).join(' ')
+                      return h('div', {
+                        key: machine.id,
+                        className: itemClass,
+                        'data-mc-machine-id': machine.id,
+                        style: transform === null ? undefined : { transform },
+                      }, [
                         h('div', { key: 'row', className: 'mc-tree-row' }, [
+                          h('button', {
+                            key: 'grip',
+                            type: 'button',
+                            className: 'mc-drag-grip',
+                            title: t('dragSort'),
+                            'aria-label': t('dragSort'),
+                            onPointerDown: event => beginDrag(event, index),
+                            onKeyDown: event => {
+                              if (dragRef.current !== null) return
+                              if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+                              event.preventDefault()
+                              moveByKeyboard(machine.id, event.key === 'ArrowUp' ? 'up' : 'down')
+                            },
+                          }, [h(ActionIcon, { key: 'icon', name: 'grip' })]),
                           h('button', {
                             key: 'toggle',
                             type: 'button',
@@ -5522,6 +6204,11 @@ window.__ModuleLoader__.load({
             if (busy !== true) setLanDropReceiveOpen(false)
           },
         }) : null,
+        windowsAuxOpen === true ? h(WindowsAuxModal, {
+          key: 'windows-aux-modal',
+          t,
+          onClose: () => setWindowsAuxOpen(false),
+        }) : null,
         importDoc === null ? null : h(ImportPreviewModal, {
           key: 'import-modal',
           doc: importDoc,
@@ -5660,7 +6347,7 @@ window.__ModuleLoader__.load({
       name: 'machine-context-client',
       inject: ['slots', 'locale'],
       apply,
-      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, ActionIcon, ToggleSwitch, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
+      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, restTops, moveInOrder, dropIndexFor, previewOffsets, ActionIcon, WindowsLogoIcon, ToggleSwitch, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, WindowsAuxModal, windowsAuxPhaseText, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
     }
     return module
   },

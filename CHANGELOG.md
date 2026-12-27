@@ -1,5 +1,14 @@
 # Changelog
 
+## 未发布
+
+- Windows 辅助弹窗新增「如何从其他机器登录这台 Windows」指引：`GET /dsh-machine-context/api/windows/aux/status` 新增返回当前本机账户名与可用局域网 IPv4 地址（`login.username` / `login.addresses`），弹窗据此显示 `ssh 用户名@IP` 命令示例，并分别说明用 Microsoft 账户登录 Windows（密码填 Microsoft 账户密码，不是 Windows Hello PIN）与未登录 Microsoft 账户/本地账户（填本地账户用户名和密码）的区别，同时给出公钥授权文件路径与密码只在终端提示符里本人输入的注意事项。
+- 新增「Windows 辅助」：仅 Windows 宿主在当前本机主机名右侧显示带 Windows 徽标的「Windows 辅助」按钮，点击弹窗，目前含「本机 SSH 安装」一项——一键下载并校验官方 Win32-OpenSSH、安装注册 `sshd` 并设为自动启动、放行防火墙 TCP 22、写入管理员授权公钥，弹窗实时显示 SSH 服务状态、安装阶段与结果（支持等待 UAC 授权、失败原因与取消）；安装脚本位于 `lib/windows-ssh-install.ps1`，新增 `GET /dsh-machine-context/api/windows/aux/status` 与 `POST /dsh-machine-context/api/windows/aux/ssh/install`。
+- 左侧机器列表支持拖动调整顺序：每台机器最左侧新增拖动手柄，按住拖动时被拖机器（含展开的服务子节点）跟随指针并带抬起阴影，其余机器带过渡让位，松手后做落位动画并把新顺序写回 `machines.json`（新增 `POST /dsh-machine-context/api/reorder` 与 `MachineContextStore.reorder`）；手柄聚焦后也支持 ↑ / ↓ 键调整。拖动期间暂停 2.5 秒轮询，避免旧顺序覆盖拖动结果；保存失败时回滚到原顺序并提示。
+- 修复局域网投送确认弹窗被「本机接收」设置弹窗遮住的问题：确认弹窗改为通过 `react-dom` 的 `createPortal` 挂载到 `document.body` 并置于设置弹窗之上，收到陌生设备投送时立即显示，不再需要先关闭「本机接收」设置；「本机接收」设置弹窗的关闭按钮文案由「取消」改为「关闭」。
+- 局域网投送确认弹窗的按钮改为「拒绝」「拒绝并拉黑」「接收」「接收并信任」，并在提示里说明两种接收都会先备份原数据再按主机名合并，区别只在是否信任该设备。
+- 适配 DSH 0.4 的工作区存储 v3：初始化/更新会话返回的 `workspacePath` 改为读取工作区默认环境的主目录（`environments.mainDirectory(defaultEnvironmentId)`），更早的宿主仍回退到 `workspace.path`；会话创建继续按 `workspaceId` 落在默认工作区。
+
 ## 0.2.0 — 2026-12-27
 
 - 本机接收改为 5 分钟自动关闭：开启后显示倒计时，到期自动停止监听并持久化关闭；重启 DSH 时若尚未到期则继续计时，已过期则不再监听。接收开关改为 switch 按钮并显示倒计时状态，不再用 checkbox。

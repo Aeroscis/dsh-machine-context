@@ -121,6 +121,30 @@ test('remove deletes a machine and unknown id throws not-found', () => {
   })
 })
 
+test('reorder persists the requested machine order and validates ids', () => {
+  withStore((store) => {
+    const a = store.upsert(sampleMachine({ name: 'A', hostname: 'a-host', custom: [] }))
+    const b = store.upsert(sampleMachine({ name: 'B', hostname: 'b-host', custom: [] }))
+    const c = store.upsert(sampleMachine({ name: 'C', hostname: 'c-host', custom: [] }))
+    assert.deepEqual(store.reorder([c.id, a.id, b.id]), [c.id, a.id, b.id])
+    assert.deepEqual(store.read().machines.map(machine => machine.name), ['C', 'A', 'B'])
+    // 顺序落盘后重新读取仍保持；机器内容不被改写。
+    const reopened = new MachineContextStore({ dataFile: store.dataFile })
+    assert.deepEqual(reopened.read().machines.map(machine => machine.name), ['C', 'A', 'B'])
+    assert.equal(reopened.read().machines[0].hostname, 'c-host')
+
+    // 只列出部分 id：列出的按给定顺序在前，未列出的按原相对顺序接在后面。
+    assert.deepEqual(store.reorder([b.id]), [b.id, c.id, a.id])
+    assert.deepEqual(store.read().machines.map(machine => machine.name), ['B', 'C', 'A'])
+
+    assert.throws(() => store.reorder('not-an-array'), error => error instanceof StoreError && error.code === 'invalid-input')
+    assert.throws(() => store.reorder([]), error => error instanceof StoreError && error.code === 'invalid-input')
+    assert.throws(() => store.reorder([c.id, c.id]), error => error instanceof StoreError && error.code === 'invalid-input')
+    assert.throws(() => store.reorder(['missing']), error => error instanceof StoreError && error.code === 'not-found')
+    assert.deepEqual(store.read().machines.map(machine => machine.name), ['B', 'C', 'A'])
+  })
+})
+
 test('corrupt data file reports StoreError', () => {
   withStore((store, dir) => {
     writeFileSync(join(dir, 'machines.json'), '{ not json', 'utf8')

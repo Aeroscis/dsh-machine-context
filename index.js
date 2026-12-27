@@ -146,6 +146,7 @@ export function apply(ctx) {
     const landropState = landrop.state()
     return {
       ...snapshot,
+      platform: process.platform,
       credentialsAvailable: credentials !== undefined && typeof credentials.describe === 'function',
       authStatus: await collectAuthStatus(snapshot.machines),
       keyStatus: collectKeyStatus(snapshot.machines),

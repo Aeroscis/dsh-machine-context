@@ -51,14 +51,25 @@ function setup(overrides = {}) {
   const createdSessions = []
   const sentMessages = []
   const selectedModels = []
-  const workspace = { id: 'w-default', path: '/tmp/default-workspace', title: 'default-workspace' }
+  // DSH 0.4（workspace 存储 v3）：Workspace 实体只带 defaultEnvironmentId，目录从环境里读。
+  const workspace = { id: 'w-default', defaultEnvironmentId: 'env-default', title: 'default-workspace' }
+  const environmentDirectories = new Map([['env-default', '/tmp/default-workspace']])
   const agent = {
     model: { select(selection) { selectedModels.push(selection) } },
     followup(message) { sentMessages.push(message) },
   }
   const ctx = {
     get(name) {
-      if (name === 'workspaceRegistry') return { list: () => [workspace], get: id => id === workspace.id ? workspace : undefined }
+      if (name === 'workspaceRegistry') return {
+        list: () => [workspace],
+        get: id => id === workspace.id ? workspace : undefined,
+        environments: {
+          mainDirectory(environmentId) {
+            if (!environmentDirectories.has(environmentId)) throw new Error(`unknown environment ${environmentId}`)
+            return environmentDirectories.get(environmentId)
+          },
+        },
+      }
       if (name === 'workspaceController') return { initializeDefault: async () => ({ workspace: { workspaceId: workspace.id } }) }
       if (name === 'sessionController') return {
         create: async request => {
@@ -197,6 +208,38 @@ test('credential routes store and clear values through the credential service on
   }
 })
 
+test('reorder route persists machine order and returns the updated state', async () => {
+  const { dir, byPath, store } = setup()
+  try {
+    const a = store.upsert({ name: 'A', hostname: 'a-host' })
+    const b = store.upsert({ name: 'B', hostname: 'b-host' })
+    const c = store.upsert({ name: 'C', hostname: 'c-host' })
+
+    let response = await call(byPath('/reorder'), 'POST', { ids: [c.id, a.id, b.id] })
+    assert.equal(response.status, 200)
+    assert.equal(response.body.ok, true)
+    assert.deepEqual(response.body.order, [c.id, a.id, b.id])
+    assert.deepEqual(response.body.state.machines.map(machine => machine.id), [c.id, a.id, b.id])
+    assert.deepEqual(store.read().machines.map(machine => machine.id), [c.id, a.id, b.id])
+
+    response = await call(byPath('/state'), 'GET')
+    assert.deepEqual(response.body.state.machines.map(machine => machine.name), ['C', 'A', 'B'])
+
+    response = await call(byPath('/reorder'), 'POST', { ids: [a.id, a.id] })
+    assert.equal(response.body.ok, false)
+    assert.equal(response.body.code, 'invalid-input')
+    response = await call(byPath('/reorder'), 'POST', { ids: ['missing'] })
+    assert.equal(response.body.ok, false)
+    assert.equal(response.body.code, 'not-found')
+    response = await call(byPath('/reorder'), 'POST', {})
+    assert.equal(response.body.ok, false)
+    assert.equal(response.body.code, 'invalid-input')
+    assert.deepEqual(store.read().machines.map(machine => machine.id), [c.id, a.id, b.id])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('detect route returns local facts', async () => {
   const { dir, byPath } = setup()
   try {
@@ -285,6 +328,7 @@ test('session routes start init and update sessions in the default workspace wit
     assert.equal(response.body.ok, true)
     assert.equal(response.body.sessionId, 'session-test-1')
     assert.equal(response.body.workspaceId, 'w-default')
+    assert.equal(response.body.workspacePath, '/tmp/default-workspace')
     assert.equal(createdSessions[0].workspaceId, 'w-default')
     const pending = pendingPrompts.get('session-test-1')
     assert.ok(pending)
@@ -677,6 +721,48 @@ test('landrop routes proxy state, enabled, scan, send, respond and trust', async
 
     assert.deepEqual(calls.map(item => item[0]), ['enabled', 'scan', 'scan', 'send', 'respond', 'trust'])
     assert.deepEqual(calls.find(item => item[0] === 'scan' && item[1]?.targets), ['scan', { targets: [{ address: '192.168.5.9', port: 53539 }] }])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('windows aux routes report status and start install through host service', async () => {
+  const calls = []
+  let snapshot = {
+    supported: true,
+    platform: 'win32',
+    ssh: { installed: false, service: 'absent', listening: false },
+    job: null,
+  }
+  const fake = {
+    status: async () => {
+      calls.push('status')
+      return snapshot
+    },
+    startSshInstall: async () => {
+      calls.push('install')
+      snapshot = { ...snapshot, job: { id: 'job-1', state: 'running', phase: 'waiting-admin' } }
+      return snapshot
+    },
+  }
+  const { dir, byPath } = setup({ windowsAux: fake })
+  try {
+    let response = await call(byPath('/windows/aux/status'), 'GET')
+    assert.equal(response.status, 200)
+    assert.equal(response.body.ok, true)
+    assert.equal(response.body.supported, true)
+    assert.equal(response.body.ssh.service, 'absent')
+    assert.equal(response.body.job, null)
+
+    response = await call(byPath('/windows/aux/ssh/install'), 'POST', {})
+    assert.equal(response.status, 200)
+    assert.equal(response.body.ok, true)
+    assert.equal(response.body.job.state, 'running')
+    assert.equal(response.body.job.phase, 'waiting-admin')
+
+    response = await call(byPath('/windows/aux/status'), 'GET')
+    assert.equal(response.body.job.state, 'running')
+    assert.deepEqual(calls, ['status', 'install', 'status'])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
