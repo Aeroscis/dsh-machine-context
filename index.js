@@ -76,7 +76,7 @@ export function apply(ctx) {
     }
   }
 
-  /** 解析一个凭据引用名到当前值（只给插件宿主进程做远程 SSH 认证，不返回给 UI/模型）。 */
+  /** 解析一个凭据引用名到当前值（给宿主进程做远程 SSH 认证，以及面板凭据弹窗回显当前值供覆盖输入；不进入 state、工具返回值或导出）。 */
   async function resolveCredential(ref) {
     const credentials = ctx.get('credentials')
     if (credentials === undefined || typeof credentials.resolve !== 'function') return undefined

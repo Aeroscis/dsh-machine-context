@@ -194,6 +194,15 @@ test('credential routes store and clear values through the credential service on
     // 机密值不会写进机器上下文文件
     assert.equal(JSON.stringify(store.read()).includes('secret-value'), false)
 
+    response = await call(byPath('/credentials/resolve'), 'POST', { ref: 'SSH_HOMELAB' })
+    assert.equal(response.body.ok, true)
+    assert.equal(response.body.value, 'secret-value')
+    response = await call(byPath('/credentials/resolve'), 'POST', { ref: 'bad ref!' })
+    assert.equal(response.body.ok, false)
+    response = await call(byPath('/credentials/resolve'), 'POST', { ref: 'SSH_MISSING' })
+    assert.equal(response.body.ok, true)
+    assert.equal(response.body.value, '')
+
     response = await call(byPath('/credentials/set'), 'POST', { ref: 'bad ref!', value: 'x' })
     assert.equal(response.body.ok, false)
     response = await call(byPath('/credentials/set'), 'POST', { ref: 'SSH_HOMELAB', value: '  ' })
@@ -203,6 +212,8 @@ test('credential routes store and clear values through the credential service on
     assert.equal(response.body.ok, true)
     assert.equal(credentials.has('SSH_HOMELAB'), false)
     assert.equal(response.body.state.authStatus.SSH_HOMELAB.configured, false)
+    response = await call(byPath('/credentials/resolve'), 'POST', { ref: 'SSH_HOMELAB' })
+    assert.equal(response.body.value, '')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
