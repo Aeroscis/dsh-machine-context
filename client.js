@@ -3848,8 +3848,8 @@ window.__ModuleLoader__.load({
       .mc-field-def-head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
       .mc-field-def-head .mc-input { flex: 1; min-width: 120px; }
       .mc-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--mc-font-tiny); }
-      .mc-settings-tabs { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); flex-wrap: wrap; }
-      .mc-settings-tab { flex: 1 1 160px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); border-radius: 8px; padding: 7px 12px; font: inherit; font-size: var(--mc-font-small); cursor: pointer; }
+      .mc-settings-tabs { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); flex-wrap: nowrap; overflow-x: auto; }
+      .mc-settings-tab { flex: 1 1 0; min-width: max-content; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: var(--mc-font-small); cursor: pointer; }
       .mc-settings-tab:hover { color: var(--dsw-alias-label-primary); }
       .mc-settings-tab.active { background: var(--dsw-alias-bg-layer-1); border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); font-weight: 600; }
       .mc-settings-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
@@ -3920,7 +3920,7 @@ window.__ModuleLoader__.load({
       .mc-settings-page { gap: 18px; }
       .mc-settings-heading { margin: 2px 0 2px; }
       .mc-settings-tabs { padding: 5px; gap: 6px; }
-      .mc-settings-tab { padding: 9px 14px; font-size: var(--mc-font-base); }
+      .mc-settings-tab { padding: 9px 10px; font-size: var(--mc-font-base); }
       .mc-settings-section { padding: 18px 20px; gap: 14px; }
       .mc-settings-section h3 { margin: 0; }
       .mc-settings .mc-grid { gap: 14px; }
