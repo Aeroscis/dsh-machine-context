@@ -125,7 +125,7 @@
           "inject",
           "register"
         ],
-        "why": "client.js 注册侧栏面板入口（sidebar.panellist）、主面板（main）与局域网投送确认浮层（shell.overlay）"
+        "why": "client.js 注册侧栏面板入口（sidebar.panellist）、主面板（main）、DSH 设置页分区与导航图标（settings.section、settings.section.icon）与局域网投送确认浮层（shell.overlay）"
       },
       {
         "name": "locale",
@@ -142,21 +142,32 @@
           "openSession"
         ],
         "why": "client.js 初始化/更新会话创建后自动打开会话；旧宿主才回退 sessions.open"
+      },
+      {
+        "name": "layout",
+        "members": [
+          "selectPanel"
+        ],
+        "why": "client.js 设置页的「打开机器上下文面板」按钮调用 ctx.layout.selectPanel('machine-context')；旧宿主才回退路径也用到它"
       }
     ],
     "slots": [
       "sidebar.panellist",
       "main",
-      "shell.overlay"
+      "shell.overlay",
+      "settings.section",
+      "settings.section.icon"
     ],
     "packages": [
       "dsh-client-ui-sidebar",
-      "dsh-client-ui-layout"
+      "dsh-client-ui-layout",
+      "dsh-client-ui-settings-general"
     ],
     "providerPackages": [
       "dsh-client-ui-renderer",
       "dsh-client-locale",
-      "dsh-client-ui-workspace"
+      "dsh-client-ui-workspace",
+      "dsh-client-ui-settings-general"
     ]
   }
 }

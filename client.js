@@ -1,7 +1,7 @@
 /**
  * Client half of dsh-machine-context: the "机器上下文" global panel.
  *
- * 左侧全局面板入口 + 主区域页面：
+ * 左侧全局面板入口 + 主区域页面 + DSH 设置页分区（面板被取消固定后仍可进入设置与打开面板）：
  *   - 机器列表（显示名 + 主机名，本机徽标）
  *   - 添加/编辑机器：内置结构化属性表单 + 自定义文字字段（key/text）
  *   - 所有读写都走 Host 的 HTTP 路由 /dsh-machine-context/api/*，浏览器不碰文件系统
@@ -126,7 +126,7 @@ window.__ModuleLoader__.load({
       settingsOpen: '设置',
       settingsBack: '返回机器列表',
       settingsTabAi: 'AI 模型',
-      settingsTabPrompt: 'Prompt（查看与编辑）',
+      settingsTabPrompt: 'Prompt',
       settingsTabFields: '自定义字段与脚本',
       settingsTabInjection: '上下文注入',
       promptTitle: '柔性 Prompt 拼装',
@@ -156,6 +156,8 @@ window.__ModuleLoader__.load({
       detectFailed: '识别本机失败',
       detectedNotice: '已填入可识别的本机信息',
       settingsTitle: '机器上下文设置',
+      openPanel: '打开机器上下文面板',
+      settingsHostHint: '机器上下文面板的入口在左侧栏。取消固定后，在左侧栏底部的「更多」菜单里点「机器上下文」右侧的图钉即可重新固定。',
       settingsLoading: '正在加载模型配置…',
       settingsModelsLoading: '正在加载模型列表…',
       settingsAiTitle: 'AI 模型（用于翻译与初始化/更新会话）',
@@ -603,7 +605,7 @@ window.__ModuleLoader__.load({
       settingsOpen: 'Settings',
       settingsBack: 'Back to machines',
       settingsTabAi: 'AI model',
-      settingsTabPrompt: 'Prompt (view & edit)',
+      settingsTabPrompt: 'Prompt',
       settingsTabFields: 'Custom fields & scripts',
       settingsTabInjection: 'Context injection',
       promptTitle: 'Flexible prompt composition',
@@ -633,6 +635,8 @@ window.__ModuleLoader__.load({
       detectFailed: 'Failed to detect this machine',
       detectedNotice: 'Filled in all detectable local facts',
       settingsTitle: 'Machine context settings',
+      openPanel: 'Open machine context panel',
+      settingsHostHint: 'The machine context panel entry lives in the left sidebar. If you unpinned it, click the pin icon beside “Machine context” in the “More” menu at the bottom of the sidebar to bring it back.',
       settingsLoading: 'Loading model settings…',
       settingsModelsLoading: 'Loading models…',
       settingsAiTitle: 'AI model (for translation and setup/update sessions)',
@@ -3712,7 +3716,11 @@ window.__ModuleLoader__.load({
     // ───────────────────────────── panel ─────────────────────────────
 
     const STYLE = `
-      .mc-panel { position: relative; --mc-font-base: var(--dsw-font-markdown-base-font-size, var(--dsh-content-font-size, 14px)); --mc-font-title: calc(var(--mc-font-base) + 4px); --mc-font-subtitle: calc(var(--mc-font-base) + 2px); --mc-font-heading: calc(var(--mc-font-base) + 1px); --mc-font-small: calc(var(--mc-font-base) - 1px); --mc-font-tiny: calc(var(--mc-font-base) - 2px); display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--dsw-alias-label-primary); font-size: var(--mc-font-base); }
+      .mc-panel, .mc-settings-host { --mc-font-base: var(--dsw-font-markdown-base-font-size, var(--dsh-content-font-size, 14px)); --mc-font-title: calc(var(--mc-font-base) + 4px); --mc-font-subtitle: calc(var(--mc-font-base) + 2px); --mc-font-heading: calc(var(--mc-font-base) + 1px); --mc-font-small: calc(var(--mc-font-base) - 1px); --mc-font-tiny: calc(var(--mc-font-base) - 2px); color: var(--dsw-alias-label-primary); font-size: var(--mc-font-base); }
+      .mc-panel { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
+      .mc-settings-host { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+      .mc-settings-hostbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); }
+      .mc-settings-hostbar .mc-hint { flex: 1 1 260px; min-width: 0; }
       .mc-head { display: flex; align-items: baseline; gap: 10px; padding: 14px 18px 6px; flex-wrap: wrap; }
       .mc-head h2 { margin: 0; font-size: var(--mc-font-title); font-weight: 600; }
       .mc-head span { font-size: var(--mc-font-small); color: var(--dsw-alias-label-secondary); }
@@ -3840,8 +3848,8 @@ window.__ModuleLoader__.load({
       .mc-field-def-head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
       .mc-field-def-head .mc-input { flex: 1; min-width: 120px; }
       .mc-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--mc-font-tiny); }
-      .mc-settings-tabs { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); flex-wrap: wrap; }
-      .mc-settings-tab { flex: 1 1 160px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); border-radius: 8px; padding: 7px 12px; font: inherit; font-size: var(--mc-font-small); cursor: pointer; }
+      .mc-settings-tabs { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); flex-wrap: nowrap; overflow-x: auto; }
+      .mc-settings-tab { flex: 1 1 0; min-width: max-content; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: var(--mc-font-small); cursor: pointer; }
       .mc-settings-tab:hover { color: var(--dsw-alias-label-primary); }
       .mc-settings-tab.active { background: var(--dsw-alias-bg-layer-1); border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); font-weight: 600; }
       .mc-settings-tab:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
@@ -3912,7 +3920,7 @@ window.__ModuleLoader__.load({
       .mc-settings-page { gap: 18px; }
       .mc-settings-heading { margin: 2px 0 2px; }
       .mc-settings-tabs { padding: 5px; gap: 6px; }
-      .mc-settings-tab { padding: 9px 14px; font-size: var(--mc-font-base); }
+      .mc-settings-tab { padding: 9px 10px; font-size: var(--mc-font-base); }
       .mc-settings-section { padding: 18px 20px; gap: 14px; }
       .mc-settings-section h3 { margin: 0; }
       .mc-settings .mc-grid { gap: 14px; }
@@ -4719,6 +4727,27 @@ window.__ModuleLoader__.load({
         tab === 'fields'
           ? h('div', { key: 'fields-wrap', className: 'mc-settings-page' }, [fieldsBlock])
           : null,
+      ])
+    }
+
+    function MachineContextSettingsSection(props) {
+      const t = makeTranslate(props?.t)
+      const localeCode = typeof props?.getLocaleCode === 'function' ? props.getLocaleCode() : 'zh'
+      const onOpenPanel = () => {
+        const opened = typeof props?.openPanel === 'function' && props.openPanel() === true
+        if (opened && typeof props?.close === 'function') props.close()
+      }
+      return h('div', { className: 'mc-settings-host' }, [
+        h('style', { key: 'style', children: STYLE }),
+        h('div', { key: 'hostbar', className: 'mc-settings-hostbar' }, [
+          h('span', { key: 'hint', className: 'mc-hint', children: t('settingsHostHint') }),
+          h('button', { key: 'open', type: 'button', className: 'mc-btn primary', onClick: onOpenPanel, children: t('openPanel') }),
+        ]),
+        h('div', { key: 'settings', className: 'mc-settings-host-body' }, h(SettingsView, {
+          t,
+          localeCode,
+          onBack: () => undefined,
+        })),
       ])
     }
 
@@ -6430,6 +6459,32 @@ window.__ModuleLoader__.load({
         }),
       }, MachineContextPanel))
 
+      ctx.slots.inject('settings.section', () => ctx.slots.register({
+        name: 'settings.section',
+        id: PANEL_ID,
+        order: 50,
+        locale: NS,
+        label: () => t('panel'),
+        inject: () => ({
+          openPanel: () => {
+            const layout = getClientService(ctx, 'layout')
+            if (layout === null || typeof layout !== 'object' || typeof layout.selectPanel !== 'function') return false
+            try {
+              layout.selectPanel(PANEL_ID)
+              return true
+            } catch {
+              return false
+            }
+          },
+          getLocaleCode: () => localeCodeOf(ctx),
+        }),
+      }, MachineContextSettingsSection))
+
+      ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+        name: 'settings.section.icon',
+        id: PANEL_ID,
+      }, PanelIcon))
+
       ctx.slots.inject('shell.overlay', () => ctx.slots.register({
         name: 'shell.overlay',
         id: `${NS}-landrop`,
@@ -6444,7 +6499,7 @@ window.__ModuleLoader__.load({
       name: 'machine-context-client',
       inject: ['slots', 'locale'],
       apply,
-      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, restTops, moveInOrder, dropIndexFor, previewOffsets, ActionIcon, WindowsLogoIcon, ToggleSwitch, SecretInput, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, WindowsAuxModal, windowsAuxPhaseText, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
+      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, restTops, moveInOrder, dropIndexFor, previewOffsets, ActionIcon, WindowsLogoIcon, ToggleSwitch, SecretInput, MachineEditor, SettingsView, MachineContextSettingsSection, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, WindowsAuxModal, windowsAuxPhaseText, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
     }
     return module
   },
