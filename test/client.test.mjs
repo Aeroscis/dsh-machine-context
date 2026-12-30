@@ -5,7 +5,7 @@ import vm from 'node:vm'
 
 const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 
-test('client module loads and registers sidebar panel + main panel', () => {
+test('client module loads and registers sidebar panel + main panel + settings section', () => {
   let loaded
   const sandbox = {
     window: {
@@ -29,6 +29,7 @@ test('client module loads and registers sidebar panel + main panel', () => {
   assert.deepEqual(Array.from(moduleExports.inject), ['slots', 'locale'])
   const entries = []
   const effects = []
+  const selectedPanels = []
   const ctx = {
     effect(callback, label) {
       effects.push(label)
@@ -43,10 +44,18 @@ test('client module loads and registers sidebar panel + main panel', () => {
       bind() {
         return key => key
       },
+      getLocale() {
+        return { active: 'en' }
+      },
+    },
+    layout: {
+      selectPanel(id) {
+        selectedPanels.push(id)
+      },
     },
     slots: {
       inject(owner, fn) {
-        assert.ok(owner === 'sidebar.panellist' || owner === 'main' || owner === 'shell.overlay')
+        assert.ok(owner === 'sidebar.panellist' || owner === 'main' || owner === 'shell.overlay' || owner === 'settings.section')
         return fn()
       },
       register(options, component) {
@@ -64,6 +73,16 @@ test('client module loads and registers sidebar panel + main panel', () => {
   assert.ok(main)
   assert.equal(main.options.key, 'machine-context')
   assert.equal(typeof main.component, 'function')
+  const settings = entries.find(entry => entry.options.name === 'settings.section')
+  assert.ok(settings)
+  assert.equal(settings.options.id, 'machine-context')
+  assert.equal(settings.options.order, 50)
+  assert.equal(settings.options.label(), 'panel')
+  assert.equal(typeof settings.component, 'function')
+  const injected = settings.options.inject()
+  assert.equal(injected.openPanel(), true)
+  assert.deepEqual(Array.from(selectedPanels), ['machine-context'])
+  assert.equal(injected.getLocaleCode(), 'en')
   assert.ok(effects.includes('machine-context: dictionaries'))
 })
 
@@ -152,10 +171,33 @@ test('settings view, machine panel and remote modal render without throwing in s
     if (name === 'react') return reactMock
     throw new Error(`unexpected require ${name}`)
   })
-  const { ActionIcon, WindowsLogoIcon, WindowsAuxModal, windowsAuxPhaseText, ToggleSwitch, SecretInput, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
+  const { ActionIcon, WindowsLogoIcon, WindowsAuxModal, windowsAuxPhaseText, ToggleSwitch, SecretInput, MachineEditor, SettingsView, MachineContextSettingsSection, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
   const t = key => zh[key] ?? key
   const settingsTree = SettingsView({ t, localeCode: 'zh', onBack: () => {} })
   assert.equal(settingsTree.props.className, 'mc-settings')
+  let panelOpened = null
+  let settingsClosed = false
+  const settingsSectionTree = MachineContextSettingsSection({
+    t,
+    getLocaleCode: () => 'zh',
+    openPanel: () => { panelOpened = 'machine-context'; return true },
+    close: () => { settingsClosed = true },
+  })
+  assert.equal(settingsSectionTree.props.className, 'mc-settings-host')
+  const hostbar = settingsSectionTree.children.flat().find(child => child?.props?.className === 'mc-settings-hostbar')
+  const openButton = hostbar.children.flat().find(child => child?.type === 'button')
+  openButton.props.onClick()
+  assert.equal(panelOpened, 'machine-context')
+  assert.equal(settingsClosed, true)
+  let closedWithoutPanel = false
+  const blockedSectionTree = MachineContextSettingsSection({
+    t,
+    openPanel: () => false,
+    close: () => { closedWithoutPanel = true },
+  })
+  const blockedBar = blockedSectionTree.children.flat().find(child => child?.props?.className === 'mc-settings-hostbar')
+  blockedBar.children.flat().find(child => child?.type === 'button').props.onClick()
+  assert.equal(closedWithoutPanel, false)
   const panelTree = MachineContextPanel({ t, localeCode: 'zh', openSession: () => {} })
   assert.equal(panelTree.props.className, 'mc-panel')
   const modalTree = RemoteConnectionModal({
