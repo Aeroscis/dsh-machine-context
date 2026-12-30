@@ -6480,6 +6480,11 @@ window.__ModuleLoader__.load({
         }),
       }, MachineContextSettingsSection))
 
+      ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+        name: 'settings.section.icon',
+        id: PANEL_ID,
+      }, PanelIcon))
+
       ctx.slots.inject('shell.overlay', () => ctx.slots.register({
         name: 'shell.overlay',
         id: `${NS}-landrop`,

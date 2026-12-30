@@ -2,7 +2,7 @@
 
 ## 未发布
 
-- 新增 DSH 设置页入口：在 DSH 设置对话框中注册「机器上下文」分区，复用面板内的设置视图（AI 模型、Prompt、自定义字段与脚本、上下文注入），顶部的「打开机器上下文面板」按钮可返回主面板，并提示取消左侧固定后可在左侧栏底部「更多」菜单里点图钉恢复；兼容面清单与基线补充 `settings.section` 分区与 `layout.selectPanel`。
+- 新增 DSH 设置页入口：在 DSH 设置对话框中注册「机器上下文」分区（导航图标复用左侧栏的机器上下文图标），复用面板内的设置视图（AI 模型、Prompt、自定义字段与脚本、上下文注入），顶部的「打开机器上下文面板」按钮可返回主面板，并提示取消左侧固定后可在左侧栏底部「更多」菜单里点图钉恢复；兼容面清单与基线补充 `settings.section`、`settings.section.icon` 分区与 `layout.selectPanel`。
 - 兼容 DSH 0.4.0-rc.2：新增 `dsh-surfaces.json`、`scripts/compat-probe.mjs` 与 `dsh-baseline.json`，在真实 0.4.0-rc.2 桌面运行时上核对本插件依赖的服务、方法与插槽（接口与基线一致）；`npm run check` 的语法检查改为跨平台脚本，远程采集测试在本机没有 `sh` 时跳过 POSIX 执行部分。
 - 凭据输入框改进：凭据设置/更新弹窗、缺失凭据弹窗和远程连接密码框统一改为带右侧眼睛按钮的密码输入框（可切换显示/隐藏），聚焦时默认全选；打开凭据更新弹窗时会带出当前值并自动聚焦全选，方便直接覆盖输入，远程连接表单也会带出该机器已保存的密码凭据值；修复凭据弹窗里点「清除凭据」直接关闭弹窗、确认清除按钮不出现的问题；新增 `POST /dsh-machine-context/api/credentials/resolve` 供面板弹窗读取当前凭据值。
 - Windows 辅助弹窗新增「如何从其他机器登录这台 Windows」指引：`GET /dsh-machine-context/api/windows/aux/status` 新增返回当前本机账户名与可用局域网 IPv4 地址（`login.username` / `login.addresses`），弹窗据此显示 `ssh 用户名@IP` 命令示例，并分别说明用 Microsoft 账户登录 Windows（密码填 Microsoft 账户密码，不是 Windows Hello PIN）与未登录 Microsoft 账户/本地账户（填本地账户用户名和密码）的区别，同时给出公钥授权文件路径与密码只在终端提示符里本人输入的注意事项。

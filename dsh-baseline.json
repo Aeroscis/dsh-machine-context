@@ -103,6 +103,11 @@
         "declared": true,
         "kind": "list",
         "scope": "root"
+      },
+      "settings.section.icon": {
+        "declared": true,
+        "kind": "list",
+        "scope": "root"
       }
     },
     "packages": {

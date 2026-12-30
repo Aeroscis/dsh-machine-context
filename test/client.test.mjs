@@ -55,7 +55,7 @@ test('client module loads and registers sidebar panel + main panel + settings se
     },
     slots: {
       inject(owner, fn) {
-        assert.ok(owner === 'sidebar.panellist' || owner === 'main' || owner === 'shell.overlay' || owner === 'settings.section')
+        assert.ok(owner === 'sidebar.panellist' || owner === 'main' || owner === 'shell.overlay' || owner === 'settings.section' || owner === 'settings.section.icon')
         return fn()
       },
       register(options, component) {
@@ -83,6 +83,10 @@ test('client module loads and registers sidebar panel + main panel + settings se
   assert.equal(injected.openPanel(), true)
   assert.deepEqual(Array.from(selectedPanels), ['machine-context'])
   assert.equal(injected.getLocaleCode(), 'en')
+  const settingsIcon = entries.find(entry => entry.options.name === 'settings.section.icon')
+  assert.ok(settingsIcon)
+  assert.equal(settingsIcon.options.id, 'machine-context')
+  assert.equal(typeof settingsIcon.component, 'function')
   assert.ok(effects.includes('machine-context: dictionaries'))
 })
 
