@@ -1,9 +1,12 @@
 # Changelog
 
-## 0.3.0 — 2026-12-28
+## 0.4.0 — 2026-12-30
 
 - 兼容 DSH 0.4.0-rc.2：新增 `dsh-surfaces.json`、`scripts/compat-probe.mjs` 与 `dsh-baseline.json`，在真实 0.4.0-rc.2 桌面运行时上核对本插件依赖的服务、方法与插槽（接口与基线一致）；`npm run check` 的语法检查改为跨平台脚本，远程采集测试在本机没有 `sh` 时跳过 POSIX 执行部分。
 - 凭据输入框改进：凭据设置/更新弹窗、缺失凭据弹窗和远程连接密码框统一改为带右侧眼睛按钮的密码输入框（可切换显示/隐藏），聚焦时默认全选；打开凭据更新弹窗时会带出当前值并自动聚焦全选，方便直接覆盖输入，远程连接表单也会带出该机器已保存的密码凭据值；修复凭据弹窗里点「清除凭据」直接关闭弹窗、确认清除按钮不出现的问题；新增 `POST /dsh-machine-context/api/credentials/resolve` 供面板弹窗读取当前凭据值。
+
+## 0.3.0 — 2026-12-28
+
 - Windows 辅助弹窗新增「如何从其他机器登录这台 Windows」指引：`GET /dsh-machine-context/api/windows/aux/status` 新增返回当前本机账户名与可用局域网 IPv4 地址（`login.username` / `login.addresses`），弹窗据此显示 `ssh 用户名@IP` 命令示例，并分别说明用 Microsoft 账户登录 Windows（密码填 Microsoft 账户密码，不是 Windows Hello PIN）与未登录 Microsoft 账户/本地账户（填本地账户用户名和密码）的区别，同时给出公钥授权文件路径与密码只在终端提示符里本人输入的注意事项。
 - 新增「Windows 辅助」：仅 Windows 宿主在当前本机主机名右侧显示带 Windows 徽标的「Windows 辅助」按钮，点击弹窗，目前含「本机 SSH 安装」一项——一键下载并校验官方 Win32-OpenSSH、安装注册 `sshd` 并设为自动启动、放行防火墙 TCP 22、写入管理员授权公钥，弹窗实时显示 SSH 服务状态、安装阶段与结果（支持等待 UAC 授权、失败原因与取消）；安装脚本位于 `lib/windows-ssh-install.ps1`，新增 `GET /dsh-machine-context/api/windows/aux/status` 与 `POST /dsh-machine-context/api/windows/aux/ssh/install`。
 - 左侧机器列表支持拖动调整顺序：每台机器最左侧新增拖动手柄，按住拖动时被拖机器（含展开的服务子节点）跟随指针并带抬起阴影，其余机器带过渡让位，松手后做落位动画并把新顺序写回 `machines.json`（新增 `POST /dsh-machine-context/api/reorder` 与 `MachineContextStore.reorder`）；手柄聚焦后也支持 ↑ / ↓ 键调整。拖动期间暂停 2.5 秒轮询，避免旧顺序覆盖拖动结果；保存失败时回滚到原顺序并提示。
