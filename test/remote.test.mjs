@@ -143,18 +143,22 @@ test('parseWindowsProbeOutput normalizes PowerShell JSON', () => {
 
 test('collectRemoteFacts runs the POSIX script through SSH mock and falls back to PowerShell', async () => {
   const conn = normalizeRemoteConnection({ host: 'box', authType: 'password', secret: 'x' })
-  const local = await collectRemoteFacts(conn, {
-    execSsh: async (_connection, options) => {
-      if (options.command === 'sh -s') {
-        const result = spawnSync('sh', ['-s'], { input: options.input, encoding: 'utf8' })
-        return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr }
-      }
-      return { code: 1, stdout: '', stderr: 'unexpected' }
-    },
-  })
-  assert.equal(local.platform, 'posix')
-  assert.ok(local.facts.hostname.length > 0)
-  assert.ok(Array.isArray(local.facts.storage))
+  // 本机没有 sh（常见于 Windows）时无法真实执行 POSIX 探针脚本，只验证 PowerShell 回退与失败分类。
+  const hasSh = spawnSync('sh', ['-c', 'exit 0']).status === 0
+  if (hasSh) {
+    const local = await collectRemoteFacts(conn, {
+      execSsh: async (_connection, options) => {
+        if (options.command === 'sh -s') {
+          const result = spawnSync('sh', ['-s'], { input: options.input, encoding: 'utf8' })
+          return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr }
+        }
+        return { code: 1, stdout: '', stderr: 'unexpected' }
+      },
+    })
+    assert.equal(local.platform, 'posix')
+    assert.ok(local.facts.hostname.length > 0)
+    assert.ok(Array.isArray(local.facts.storage))
+  }
 
   const commands = []
   const windows = await collectRemoteFacts(conn, {

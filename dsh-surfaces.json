@@ -1,0 +1,162 @@
+{
+  "$comment": "本插件依赖的宿主接口。scripts/compat-probe.mjs 读这份清单，去宿主产物里逐项确认还在不在；宿主升级后只说变了什么，不重新推导一遍依赖。新增对宿主接口的调用时，把服务名和方法加进来。",
+  "host": {
+    "services": [
+      {
+        "name": "webServer",
+        "members": [
+          "register"
+        ],
+        "why": "index.js 注册 /dsh-machine-context/api/* 端点"
+      },
+      {
+        "name": "credentials",
+        "members": [
+          "describe",
+          "resolve",
+          "set",
+          "unset"
+        ],
+        "implementedBy": [
+          "dsh-credentials-local"
+        ],
+        "why": "凭据引用只存引用名：describe 查是否配置，resolve 供宿主进程远程 SSH 与面板回显，set/unset 由面板保存与清除；底座 dsh-credentials 声明服务，方法由实现包 dsh-credentials-local 提供；缺服务时功能降级为不可用"
+      },
+      {
+        "name": "tools",
+        "members": [
+          "register"
+        ],
+        "why": "index.js 把 machine_context 注册成模型可见工具"
+      },
+      {
+        "name": "connection",
+        "members": [
+          "trustedHosts"
+        ],
+        "why": "index.js 从 connection.trustedHosts 读取面板请求允许的 Host 名"
+      },
+      {
+        "name": "workspaceRegistry",
+        "members": [
+          "list",
+          "get",
+          "create"
+        ],
+        "why": "lib/session-flow.js 找默认工作区；0.4 的主目录从 environments.mainDirectory(defaultEnvironmentId) 读，旧宿主退回 workspace.path"
+      },
+      {
+        "name": "workspaceController",
+        "members": [
+          "initializeDefault"
+        ],
+        "why": "lib/session-flow.js 优先用官方入口初始化默认工作区"
+      },
+      {
+        "name": "sessionController",
+        "members": [
+          "create",
+          "rename"
+        ],
+        "why": "lib/session-flow.js 以 workspaceId 在默认工作区创建初始化/更新会话并设置标题"
+      },
+      {
+        "name": "agents",
+        "members": [
+          "get"
+        ],
+        "why": "lib/session-flow.js 取新建会话的活动 Agent，选择插件模型路由并送入开场消息"
+      },
+      {
+        "name": "agentDefaultModel",
+        "members": [
+          "currentSelection"
+        ],
+        "why": "lib/ai.js 插件未单独配置模型时沿用宿主默认模型"
+      },
+      {
+        "name": "llm",
+        "members": [
+          "stream",
+          "listProviders",
+          "listModels"
+        ],
+        "why": "lib/ai.js 翻译 Prompt 策略（stream）与设置页列出可用 provider/模型"
+      },
+      {
+        "name": "workingDirectory",
+        "members": [
+          "defaultDirectory"
+        ],
+        "why": "lib/session-flow.js 没有任何工作区时用默认目录创建默认工作区"
+      }
+    ],
+    "packages": [
+      "dsh-host-webserver",
+      "dsh-tools",
+      "dsh-credentials-local",
+      "dsh-workspace",
+      "dsh-api-workspace-controller",
+      "dsh-api-session-controller",
+      "dsh-agent",
+      "dsh-agent-default-model",
+      "dsh-llm",
+      "dsh-working-directory"
+    ],
+    "providerPackages": [
+      "dsh-host-webserver",
+      "dsh-tools",
+      "dsh-credentials-local",
+      "dsh-workspace",
+      "dsh-api-workspace-controller",
+      "dsh-api-session-controller",
+      "dsh-agent",
+      "dsh-agent-default-model",
+      "dsh-llm",
+      "dsh-working-directory",
+      "dsh-client-connection"
+    ]
+  },
+  "client": {
+    "services": [
+      {
+        "name": "slots",
+        "members": [
+          "inject",
+          "register"
+        ],
+        "why": "client.js 注册侧栏面板入口（sidebar.panellist）、主面板（main）与局域网投送确认浮层（shell.overlay）"
+      },
+      {
+        "name": "locale",
+        "members": [
+          "register",
+          "bind",
+          "getLocale"
+        ],
+        "why": "client.js 注册中英文字典并读取当前语言"
+      },
+      {
+        "name": "uiWorkspace",
+        "members": [
+          "openSession"
+        ],
+        "why": "client.js 初始化/更新会话创建后自动打开会话；旧宿主才回退 sessions.open"
+      }
+    ],
+    "slots": [
+      "sidebar.panellist",
+      "main",
+      "shell.overlay"
+    ],
+    "packages": [
+      "dsh-client-ui-sidebar",
+      "dsh-client-ui-layout"
+    ],
+    "providerPackages": [
+      "dsh-client-ui-renderer",
+      "dsh-client-locale",
+      "dsh-client-ui-workspace"
+    ]
+  }
+}
