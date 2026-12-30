@@ -1,0 +1,161 @@
+{
+  "$comment": "本文件由 node scripts/compat-probe.mjs --write-baseline 生成，记录确认可用的宿主版本与接口表面，供后续升级比对。",
+  "runtime": "0.4.0-rc.2",
+  "recordedAt": "2026-12-30T14:26:31.890Z",
+  "surface": {
+    "hostServices": {
+      "webServer": {
+        "provided": true,
+        "provider": "dsh-host-webserver",
+        "missingMembers": []
+      },
+      "credentials": {
+        "provided": true,
+        "provider": "dsh-credentials, dsh-credentials-local",
+        "missingMembers": []
+      },
+      "tools": {
+        "provided": true,
+        "provider": "dsh-tools",
+        "missingMembers": []
+      },
+      "connection": {
+        "provided": true,
+        "provider": "dsh-client-connection",
+        "missingMembers": [],
+        "membersUndetermined": true
+      },
+      "workspaceRegistry": {
+        "provided": true,
+        "provider": "dsh-workspace",
+        "missingMembers": []
+      },
+      "workspaceController": {
+        "provided": true,
+        "provider": "dsh-api-workspace-controller",
+        "missingMembers": []
+      },
+      "sessionController": {
+        "provided": true,
+        "provider": "dsh-api-session-controller",
+        "missingMembers": []
+      },
+      "agents": {
+        "provided": true,
+        "provider": "dsh-agent",
+        "missingMembers": []
+      },
+      "agentDefaultModel": {
+        "provided": true,
+        "provider": "dsh-agent-default-model",
+        "missingMembers": []
+      },
+      "llm": {
+        "provided": true,
+        "provider": "dsh-llm, dsh-repeat-tool-reminder, dsh-tmux-context",
+        "missingMembers": []
+      },
+      "workingDirectory": {
+        "provided": true,
+        "provider": "dsh-working-directory",
+        "missingMembers": []
+      }
+    },
+    "clientServices": {
+      "slots": {
+        "provided": true,
+        "provider": "dsh-client-ui-renderer",
+        "missingMembers": []
+      },
+      "locale": {
+        "provided": true,
+        "provider": "dsh-client-locale",
+        "missingMembers": []
+      },
+      "uiWorkspace": {
+        "provided": true,
+        "provider": "dsh-client-ui-workspace",
+        "missingMembers": []
+      }
+    },
+    "slots": {
+      "sidebar.panellist": {
+        "declared": true,
+        "kind": "list",
+        "scope": "root"
+      },
+      "main": {
+        "declared": true,
+        "kind": "keyed",
+        "scope": "root"
+      },
+      "shell.overlay": {
+        "declared": true,
+        "kind": "list",
+        "scope": "root"
+      }
+    },
+    "packages": {
+      "@deepseek-ai/dsh-host-webserver": {
+        "present": true,
+        "version": "0.4.0-rc.2",
+        "entry": true
+      },
+      "@deepseek-ai/dsh-tools": {
+        "present": true,
+        "version": "0.4.0-rc.2",
+        "entry": true
+      },
+      "@deepseek-ai/dsh-credentials-local": {
+        "present": true,
+        "version": "0.4.0-rc.2",
+        "entry": true
+      },
+      "@deepseek-ai/dsh-workspace": {
+        "present": true,
+        "version": "0.4.0-rc.2",
+        "entry": true
+      },
+      "@deepseek-ai/dsh-api-workspace-controller": {
+        "present": true,
+        "version": "0.4.0-rc.2",
+        "entry": true
+      },
+      "@deepseek-ai/dsh-api-session-controller": {
+        "present": true,
+        "version": "0.4.0-rc.2",
+        "entry": true
+      },
+      "@deepseek-ai/dsh-agent": {
+        "present": true,
+        "version": "0.4.0-rc.2",
+        "entry": true
+      },
+      "@deepseek-ai/dsh-agent-default-model": {
+        "present": true,
+        "version": "0.4.0-rc.2",
+        "entry": true
+      },
+      "@deepseek-ai/dsh-llm": {
+        "present": true,
+        "version": "0.4.0-rc.2",
+        "entry": true
+      },
+      "@deepseek-ai/dsh-working-directory": {
+        "present": true,
+        "version": "0.4.0-rc.2",
+        "entry": true
+      },
+      "@deepseek-ai/dsh-client-ui-sidebar": {
+        "present": true,
+        "version": "0.4.0-rc.2",
+        "entry": true
+      },
+      "@deepseek-ai/dsh-client-ui-layout": {
+        "present": true,
+        "version": "0.4.0-rc.2",
+        "entry": true
+      }
+    }
+  }
+}

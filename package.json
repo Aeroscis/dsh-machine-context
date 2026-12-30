@@ -59,7 +59,9 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "check": "node --check index.js && node --check client.js && node --check lib/*.js && npm test",
+    "check": "node scripts/check-syntax.mjs && npm test",
+    "compat": "node scripts/compat-probe.mjs",
+    "compat:baseline": "node scripts/compat-probe.mjs --write-baseline",
     "pack:check": "npm pack --dry-run --cache ./.npm-cache"
   },
   "dsh": {

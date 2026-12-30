@@ -305,6 +305,8 @@ window.__ModuleLoader__.load({
       credentialValuePh: '凭据值（只写入宿主凭据服务，不会存进机器数据）',
       credentialSaved: '凭据已保存到宿主凭据服务',
       credentialCleared: '凭据已清除',
+      secretShow: '显示内容',
+      secretHide: '隐藏内容',
       credentialConfirmClear: '确认清除「{ref}」？',
       credentialSourceSuffix: '（来源：{source}）',
       credentialUnavailable: '凭据服务不可用',
@@ -780,6 +782,8 @@ window.__ModuleLoader__.load({
       credentialValuePh: 'Credential value (stored only in the host credential service, never in machine data)',
       credentialSaved: 'Credential saved to the host credential service',
       credentialCleared: 'Credential cleared',
+      secretShow: 'Show content',
+      secretHide: 'Hide content',
       credentialConfirmClear: 'Confirm clearing “{ref}”?',
       credentialSourceSuffix: ' (source: {source})',
       credentialUnavailable: 'Credential service unavailable',
@@ -1070,6 +1074,18 @@ window.__ModuleLoader__.load({
       return readJson(response)
     }
 
+    /** 读取一个凭据引用的当前值（只用于面板弹窗回显，取不到按空值处理）。 */
+    async function fetchCredentialValue(rawRef) {
+      const ref = typeof rawRef === 'string' ? rawRef.trim() : ''
+      if (ref.length === 0) return ''
+      try {
+        const payload = await apiPost('/credentials/resolve', { ref })
+        return typeof payload?.value === 'string' ? payload.value : ''
+      } catch {
+        return ''
+      }
+    }
+
     // ───────────────────────────── data helpers ─────────────────────────────
 
     function clone(value) {
@@ -1295,6 +1311,49 @@ window.__ModuleLoader__.load({
       })
     }
 
+    function SecretInput({ value, onChange, placeholder, ariaLabel, disabled, autoComplete, invalid, autoFocus, t }) {
+      const [revealed, setRevealed] = React.useState(false)
+      const inputRef = React.useRef(null)
+      React.useEffect(() => {
+        if (autoFocus !== true) return
+        const node = inputRef.current
+        if (node === null || node === undefined || typeof node.focus !== 'function') return
+        node.focus()
+        if (typeof node.select === 'function') node.select()
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [])
+      const toggleLabel = revealed === true ? t('secretHide') : t('secretShow')
+      return h('div', { className: 'mc-secret-wrap' }, [
+        h('input', {
+          key: 'input',
+          ref: inputRef,
+          className: `mc-input${invalid === true ? ' mc-input-invalid' : ''}`,
+          type: revealed === true ? 'text' : 'password',
+          value: typeof value === 'string' ? value : '',
+          placeholder: placeholder ?? '',
+          'aria-label': ariaLabel ?? placeholder ?? '',
+          disabled: disabled === true,
+          ...(autoComplete === undefined ? {} : { autoComplete }),
+          ...(autoFocus === true ? { autoFocus: true } : {}),
+          onChange: event => onChange(event.target.value),
+          onFocus: event => {
+            const target = event?.target ?? event?.currentTarget
+            if (target !== null && target !== undefined && typeof target.select === 'function') target.select()
+          },
+        }),
+        h('button', {
+          key: 'toggle',
+          type: 'button',
+          className: 'mc-secret-toggle',
+          disabled: disabled === true,
+          title: toggleLabel,
+          'aria-label': toggleLabel,
+          'aria-pressed': revealed === true ? 'true' : 'false',
+          onClick: () => setRevealed(prev => !prev),
+        }, h(ActionIcon, { name: revealed === true ? 'eyeOff' : 'eye' })),
+      ])
+    }
+
     function TextArea({ value, onChange, placeholder, ariaLabel, rows, disabled, mono }) {
       return h('textarea', {
         className: `mc-input${mono === true ? ' mc-mono' : ''}`,
@@ -1405,6 +1464,19 @@ window.__ModuleLoader__.load({
           h('path', { key: 'l1', d: 'M4 5h12' }),
           h('path', { key: 'l2', d: 'M4 10h12' }),
           h('path', { key: 'l3', d: 'M4 15h12' }),
+        ])
+      }
+      if (name === 'eye') {
+        return h('svg', common, [
+          h('path', { key: 'outline', d: 'M2.5 10s2.7-4.5 7.5-4.5 7.5 4.5 7.5 4.5-2.7 4.5-7.5 4.5S2.5 10 2.5 10z' }),
+          h('circle', { key: 'pupil', cx: 10, cy: 10, r: 2.2 }),
+        ])
+      }
+      if (name === 'eyeOff') {
+        return h('svg', common, [
+          h('path', { key: 'outline', d: 'M2.5 10s2.7-4.5 7.5-4.5 7.5 4.5 7.5 4.5-2.7 4.5-7.5 4.5S2.5 10 2.5 10z' }),
+          h('circle', { key: 'pupil', cx: 10, cy: 10, r: 2.2 }),
+          h('path', { key: 'slash', d: 'M3.5 3.5l13 13' }),
         ])
       }
       return null
@@ -1699,9 +1771,10 @@ window.__ModuleLoader__.load({
             unavailable
               ? h('div', { key: 'unavailable', className: 'mc-status warn', children: t('credentialUnavailable') })
               : null,
-            h(TextInput, {
+            h(SecretInput, {
               key: 'secret',
-              type: 'password',
+              t,
+              autoFocus: true,
               value: secret,
               placeholder: t('credentialValuePh'),
               ariaLabel: t('credentialValuePh'),
@@ -2398,15 +2471,16 @@ window.__ModuleLoader__.load({
             unavailable && refs.length > 0
               ? h('div', { key: 'unavailable', className: 'mc-status warn', children: t('missingCredUnavailable') })
               : null,
-            ...refs.map(ref => h('div', { key: ref, className: 'mc-missing-row' }, [
+            ...refs.map((ref, index) => h('div', { key: ref, className: 'mc-missing-row' }, [
               h('div', { key: 'ref-line', className: 'mc-missing-ref-line' }, [
                 h('span', { key: 'icon', className: 'mc-missing-warn', children: '⚠' }),
                 h('code', { key: 'ref', className: 'mc-missing-ref', children: ref }),
               ]),
               h('div', { key: 'edit-line', className: 'mc-missing-edit' }, [
-                h(TextInput, {
+                h(SecretInput, {
                   key: 'value',
-                  type: 'password',
+                  t,
+                  autoFocus: index === 0,
                   value: typeof values[ref] === 'string' ? values[ref] : '',
                   placeholder: t('credentialValuePh'),
                   ariaLabel: t('credentialValuePh'),
@@ -3584,9 +3658,10 @@ window.__ModuleLoader__.load({
                 : null,
               form.authType === 'password'
                 ? h(Field, { key: 'password', label: t('remotePassword'), wide: true },
-                    h(TextInput, {
+                    h(SecretInput, {
                       value: form.secret,
-                      type: 'password',
+                      t,
+                      autoFocus: true,
                       autoComplete: 'new-password',
                       placeholder: t('remotePassword'),
                       ariaLabel: t('remotePassword'),
@@ -3916,6 +3991,7 @@ window.__ModuleLoader__.load({
       .mc-landrop-job-row:last-child { border-bottom: 0; }
       .mc-landrop-job-msg { font-size: var(--mc-font-tiny); color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
       .mc-missing-edit { display: flex; gap: 8px; align-items: center; }
+      .mc-missing-edit .mc-secret-wrap { flex: 1; min-width: 0; }
       .mc-missing-edit .mc-input { flex: 1; min-width: 0; }
       .mc-import-modal { width: min(760px, 100%); }
       .mc-import-meta { display: flex; flex-direction: column; gap: 2px; }
@@ -3940,6 +4016,11 @@ window.__ModuleLoader__.load({
 .mc-cell { min-width: 0; }
       .mc-input-action-wrap { position: relative; display: flex; width: 100%; min-width: 0; }
       .mc-input-action-wrap .mc-input { padding-right: 58px; }
+      .mc-secret-wrap { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; }
+      .mc-secret-wrap .mc-input { padding-right: 36px; }
+      .mc-secret-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
+      .mc-secret-toggle:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }
+      .mc-secret-toggle:disabled { opacity: .45; cursor: default; }
       .mc-input-inline-btn { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-brand-primary); font: inherit; font-size: var(--mc-font-tiny); line-height: 1; cursor: pointer; white-space: nowrap; }
       .mc-input-inline-btn:hover { border-color: var(--dsw-alias-brand-primary); }
       .mc-input-inline-btn:disabled { opacity: .5; cursor: default; }
@@ -4671,6 +4752,7 @@ window.__ModuleLoader__.load({
       const [expanded, setExpanded] = React.useState({})
       const [remoteForm, setRemoteForm] = React.useState(null)
       const fileInputRef = React.useRef(null)
+      const credentialLookupRef = React.useRef(0)
       const [exportBusy, setExportBusy] = React.useState(false)
       const [importBusy, setImportBusy] = React.useState(false)
       const [importDoc, setImportDoc] = React.useState(null)
@@ -4706,6 +4788,7 @@ window.__ModuleLoader__.load({
       )
 
       const loadMachine = React.useCallback(machine => {
+        credentialLookupRef.current += 1
         setCredentialTarget(null)
         setCredentialSecret('')
         setCredentialConfirm(null)
@@ -4803,6 +4886,7 @@ window.__ModuleLoader__.load({
         if (!confirmDiscard()) return
         setError(null)
         setNotice(null)
+        credentialLookupRef.current += 1
         setCredentialTarget(null)
         setCredentialSecret('')
         setCredentialConfirm(null)
@@ -4902,9 +4986,17 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const existingPasswordRef = source => {
+        const accesses = Array.isArray(source?.access) ? source.access : []
+        const row = accesses.find(item => accessAuthTypeOf(item) === 'password' && typeof item?.authRef === 'string' && item.authRef.trim().length > 0)
+        return row === undefined ? '' : row.authRef.trim()
+      }
+
       const openRemoteForm = async (mode, machineId, targetName, prefillSource, error) => {
         const keys = await fetchLocalSshKeys()
         const prefill = makeRemotePrefill(prefillSource)
+        const ref = existingPasswordRef(prefillSource)
+        const existingSecret = ref.length > 0 ? await fetchCredentialValue(ref) : ''
         const authType = keys.length > 0 ? 'keyFile' : (prefill.alias.length > 0 ? 'agent' : 'password')
         const matchedKey = keys.find(key => key.name === prefill.keyName)
         setRemoteForm({
@@ -4912,6 +5004,7 @@ window.__ModuleLoader__.load({
           machineId,
           targetName,
           ...prefill,
+          secret: existingSecret,
           authType,
           keyName: matchedKey !== undefined ? matchedKey.name : (keys.length > 0 ? keys[0].name : ''),
           keys,
@@ -5331,15 +5424,21 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const onStartCredential = ref => {
-        setCredentialTarget(ref)
-        setCredentialSecret('')
+      const onStartCredential = async rawRef => {
+        const ref = typeof rawRef === 'string' ? rawRef.trim() : ''
+        const requestId = credentialLookupRef.current + 1
+        credentialLookupRef.current = requestId
         setCredentialConfirm(null)
         setError(null)
         setNotice(null)
+        const value = await fetchCredentialValue(ref)
+        if (credentialLookupRef.current !== requestId) return
+        setCredentialSecret(value)
+        setCredentialTarget(ref)
       }
 
       const onCancelCredential = () => {
+        credentialLookupRef.current += 1
         setCredentialTarget(null)
         setCredentialSecret('')
       }
@@ -5384,8 +5483,6 @@ window.__ModuleLoader__.load({
 
       const onRequestClearCredential = ref => {
         setCredentialConfirm(ref)
-        setCredentialTarget(null)
-        setCredentialSecret('')
         setError(null)
         setNotice(null)
       }
@@ -6347,7 +6444,7 @@ window.__ModuleLoader__.load({
       name: 'machine-context-client',
       inject: ['slots', 'locale'],
       apply,
-      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, restTops, moveInOrder, dropIndexFor, previewOffsets, ActionIcon, WindowsLogoIcon, ToggleSwitch, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, WindowsAuxModal, windowsAuxPhaseText, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
+      __test: { zh, en, emptyMachine, emptyService, normalizeDraft, normalizeServiceDraft, chooseMachine, mergeDetectedFacts, restTops, moveInOrder, dropIndexFor, previewOffsets, ActionIcon, WindowsLogoIcon, ToggleSwitch, SecretInput, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, WindowsAuxModal, windowsAuxPhaseText, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf },
     }
     return module
   },

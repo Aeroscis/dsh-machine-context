@@ -152,7 +152,7 @@ test('settings view, machine panel and remote modal render without throwing in s
     if (name === 'react') return reactMock
     throw new Error(`unexpected require ${name}`)
   })
-  const { ActionIcon, WindowsLogoIcon, WindowsAuxModal, windowsAuxPhaseText, ToggleSwitch, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
+  const { ActionIcon, WindowsLogoIcon, WindowsAuxModal, windowsAuxPhaseText, ToggleSwitch, SecretInput, MachineEditor, SettingsView, MachineContextPanel, RemoteConnectionModal, MissingCredentialsDialog, ImportPreviewModal, KeyPickerModal, LandropModal, LandropReceiveModal, LandropIncomingOverlay, collectMissingCredentialRefs, collectMissingKeyPaths, missingKeyPathRows, cleanAccessRowForSave, CredentialEditModal, CredentialRefInput, accessAuthTypeOf, zh } = moduleExports.__test
   const t = key => zh[key] ?? key
   const settingsTree = SettingsView({ t, localeCode: 'zh', onBack: () => {} })
   assert.equal(settingsTree.props.className, 'mc-settings')
@@ -316,6 +316,63 @@ test('settings view, machine panel and remote modal render without throwing in s
   assert.ok(ActionIcon({ name: 'add' })?.type === 'svg')
   assert.ok(ActionIcon({ name: 'cancel' })?.type === 'svg')
   assert.ok(ActionIcon({ name: 'grip' })?.type === 'svg')
+  assert.ok(ActionIcon({ name: 'eye' })?.type === 'svg')
+  assert.ok(ActionIcon({ name: 'eyeOff' })?.type === 'svg')
+  const secretTree = SecretInput({
+    value: 'previous-secret',
+    placeholder: 'secret',
+    ariaLabel: 'secret',
+    onChange: () => {},
+    t,
+  })
+  assert.equal(secretTree.props.className, 'mc-secret-wrap')
+  const secretInputNode = kidsOf(secretTree).find(child => child?.type === 'input')
+  assert.equal(secretInputNode?.props?.type, 'password')
+  assert.equal(secretInputNode?.props?.value, 'previous-secret')
+  const secretToggleNode = kidsOf(secretTree).find(child => child?.type === 'button')
+  assert.equal(secretToggleNode?.props?.className, 'mc-secret-toggle')
+  assert.equal(secretToggleNode?.props?.['aria-label'], zh.secretShow)
+  assert.ok(hasIconNamed(secretToggleNode, 'eye'))
+  const findNodeOfType = (node, type) => {
+    if (node === null || typeof node !== 'object') return null
+    if (node.type === type) return node
+    for (const child of kidsOf(node)) {
+      const found = findNodeOfType(child, type)
+      if (found !== null) return found
+    }
+    return null
+  }
+  const credSecretNode = findNodeOfType(credTree, SecretInput)
+  assert.ok(credSecretNode)
+  assert.equal(credSecretNode.props.autoFocus, true)
+  assert.equal(credSecretNode.props.t, t)
+  const missingSecretNode = findNodeOfType(missingTree, SecretInput)
+  assert.ok(missingSecretNode)
+  assert.equal(missingSecretNode.props.autoFocus, true)
+  const remotePasswordTree = RemoteConnectionModal({
+    form: {
+      mode: 'init',
+      method: 'ssh',
+      host: '10.0.0.2',
+      port: '22',
+      user: 'dev',
+      authType: 'password',
+      keys: [],
+      secret: 'remote-secret',
+      privateKey: '',
+      alias: '',
+      error: null,
+    },
+    t,
+    busy: false,
+    onChange: () => {},
+    onSubmit: () => {},
+    onCancel: () => {},
+  })
+  const remoteSecretNode = findNodeOfType(remotePasswordTree, SecretInput)
+  assert.ok(remoteSecretNode)
+  assert.equal(remoteSecretNode.props.value, 'remote-secret')
+  assert.equal(remoteSecretNode.props.autoFocus, true)
   assert.equal(WindowsLogoIcon({})?.type, 'svg')
   assert.equal(windowsAuxPhaseText(t, 'service'), zh.windowsAuxPhaseService)
   const windowsAuxTree = WindowsAuxModal({ t, onClose: () => {} })
