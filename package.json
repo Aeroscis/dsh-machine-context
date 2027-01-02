@@ -32,7 +32,7 @@
     "machines",
     "sidebar"
   ],
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "publishConfig": {
     "access": "public"
   },

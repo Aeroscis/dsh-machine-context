@@ -109,3 +109,7 @@
 ## 开发
 
 纯 JavaScript，无构建步骤。`npm test` 运行 Node 内置测试。
+
+## 许可
+
+[MITNC-1.0](LICENSE)
